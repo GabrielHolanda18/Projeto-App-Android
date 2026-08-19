@@ -55,12 +55,12 @@ O projeto nasceu com regras rígidas de qualidade: código em Kotlin, interface 
 | **Navigation Compose** 2.9.8 | Navegação oficial entre telas | Troca entre as 3 abas |
 | **JUnit + MockK** | Testes automatizados | Garante que regras importantes não quebrem |
 
-**Versões de infraestrutura:** AGP 8.13.2, Gradle 8.14.3, JDK 17, compileSdk 37, targetSdk 35, minSdk 24 (Android 7.0+).
+**Versões de infraestrutura:** AGP 8.13.2, Gradle 9.3.1 (wrapper), JDK 17+ (na máquina: Amazon Corretto 25), compileSdk 37, targetSdk 35, minSdk 24 (Android 7.0+).
 
 ## Como rodar
 
 **Pré-requisitos:**
-- Android Studio (versão recente; usa JDK 17 embutido)
+- Android Studio (versão recente; usa JDK 17+ embutido)
 - Um celular Android (7.0 ou superior) com depuração USB ativada, **ou** um emulador criado no Android Studio (ex.: Pixel 8, imagem "API 35")
 
 **Passos:**
@@ -69,7 +69,7 @@ O projeto nasceu com regras rígidas de qualidade: código em Kotlin, interface 
 3. Clique em **Run** (▶ verde), escolha o aparelho/emulador e aguarde instalar.
 4. Pronto: o app abre com 3 abas (Início, Adicionar, Histórico) na parte de baixo.
 
-**Atalho pelo terminal** (opcional, exige JDK 17 no PATH):
+**Atalho pelo terminal** (opcional, exige JDK 17+ no PATH):
 ```
 ./gradlew assembleDebug        # gera o APK de teste
 ./gradlew testDebugUnitTest    # roda os testes
@@ -95,7 +95,7 @@ app/src/main/java/br/com/comercio/
     └── ui/features/            #   Telas: dashboard, adicionar, histórico
         └── (cada tela = Rota + Tela + ViewModel)
 
-app/src/test/                   # Testes unitários (13 no total)
+app/src/test/                   # Testes unitários (16 no total)
 app/schemas/                    # Esquema do banco (gerado automaticamente — versionar!)
 ```
 
@@ -107,9 +107,9 @@ app/schemas/                    # Esquema do banco (gerado automaticamente — v
 ./gradlew testDebugUnitTest
 ```
 
-Os 13 testes cobrem:
+Os 16 testes cobrem:
 - **Sanitização CSV** (10 testes): impede que um texto digitado pelo usuário vire uma fórmula executável ao abrir no Excel (vulnerabilidade conhecida como CWE-1236) — ex.: valores começando com `=`, `+`, `-` ou `@` são neutralizados.
-- **Tela de adicionar** (3 testes): validação do formulário (valor inválido, valor zero, categoria e descrição vazias) e prova de que clicar duas vezes no botão salvar **não duplica** a transação.
+- **Tela de adicionar** (6 testes): happy path (insere exatamente 1 transação), 4 bordas de validação (valor inválido, valor zero, categoria vazia, descrição vazia) e prova de que clicar duas vezes no botão salvar **não duplica** a transação.
 
 ## Decisões técnicas (leia antes de mexer no código)
 
@@ -165,7 +165,7 @@ Aceitas de propósito nesta fase (não são bugs):
 1. **Sync** no Android Studio sem erros.
 2. `./gradlew :app:assembleDebug` gera o APK.
 3. **Teste de ponta a ponta**: rodar no aparelho/emulador; navegar pelas 3 abas; adicionar 1 entrada e 1 saída; conferir painel (Hoje/Mês/Ano), mensagem de sucesso, histórico com filtros e botão desabilitado durante o salvamento.
-4. `./gradlew testDebugUnitTest` — todos os 13 testes verdes.
+4. `./gradlew testDebugUnitTest` — todos os 16 testes verdes.
 
 ---
 
