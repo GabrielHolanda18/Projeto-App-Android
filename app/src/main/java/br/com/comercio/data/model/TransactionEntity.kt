@@ -1,0 +1,60 @@
+package br.com.comercio.data.model
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import java.math.BigDecimal
+import java.util.UUID
+
+@Entity(
+    tableName = "transactions",
+    indices = [
+        Index(value = ["type"]),
+        Index(value = ["category"]),
+        Index(value = ["timestamp", "type"])
+    ]
+)
+data class TransactionEntity(
+    @PrimaryKey
+    @ColumnInfo(name = "id")
+    val id: String,
+
+    @ColumnInfo(name = "type")
+    val type: TransactionType,
+
+    @ColumnInfo(name = "amount")
+    val amount: BigDecimal,
+
+    @ColumnInfo(name = "category")
+    val category: String,
+
+    @ColumnInfo(name = "timestamp")
+    val timestamp: Long,
+
+    @ColumnInfo(name = "description")
+    val description: String
+) {
+    init {
+        require(id.isNotBlank()) { "id não pode estar em branco" }
+        require(amount.signum() >= 0) { "amount deve ser não-negativo" }
+        require(category.isNotBlank()) { "category não pode estar em branco" }
+    }
+
+    companion object {
+        fun create(
+            type: TransactionType,
+            amount: BigDecimal,
+            category: String,
+            timestamp: Long = System.currentTimeMillis(),
+            description: String = ""
+        ): TransactionEntity = TransactionEntity(
+            id = UUID.randomUUID().toString(),
+            type = type,
+            amount = amount,
+            category = category,
+            timestamp = timestamp,
+            description = description
+        )
+    }
+}
