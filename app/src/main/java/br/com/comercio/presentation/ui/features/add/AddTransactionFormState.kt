@@ -1,0 +1,10 @@
+package br.com.comercio.presentation.ui.features.add
+
+import br.com.comercio.data.model.TransactionType
+
+data class AddTransactionFormState(
+    val type: TransactionType = TransactionType.EXPENSE,
+    val amountText: String = "",
+    val categoryText: String = "",
+    val descriptionText: String = ""
+)
