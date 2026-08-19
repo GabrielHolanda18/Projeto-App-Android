@@ -1,0 +1,136 @@
+package br.com.comercio.presentation.ui.features.add
+
+import br.com.comercio.data.model.TransactionEntity
+import br.com.comercio.data.model.TransactionType
+import br.com.comercio.domain.repository.TransactionRepository
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
+import io.mockk.slot
+import java.math.BigDecimal
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class AddTransactionViewModelTest {
+
+    private val dispatcher = StandardTestDispatcher()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun happyPathPersistsValidTransactionExactlyOnce() = runTest(dispatcher) {
+        val repository = mockk<TransactionRepository>()
+        coEvery { repository.insert(any()) } returns 1L
+
+        val viewModel = AddTransactionViewModel(repository)
+        viewModel.onTypeSelected(TransactionType.INCOME)
+        viewModel.onAmountChanged("49,90")
+        viewModel.onCategoryChanged("Mercado")
+        viewModel.onDescriptionChanged("Compras da semana")
+        viewModel.submit()
+        advanceUntilIdle()
+
+        val captured = slot<TransactionEntity>()
+        coVerify(exactly = 1) { repository.insert(capture(captured)) }
+        assertTrue(viewModel.uiState.value is AddTransactionUiState.Saved)
+        assertEquals(TransactionType.INCOME, captured.captured.type)
+        assertEquals(BigDecimal("49.90"), captured.captured.amount)
+        assertEquals("Mercado", captured.captured.category)
+        assertTrue(captured.captured.id.isNotBlank())
+    }
+
+    @Test
+    fun negativeAmountIsRejectedAndNeverPersisted() = runTest(dispatcher) {
+        val repository = mockk<TransactionRepository>()
+        val viewModel = AddTransactionViewModel(repository)
+
+        viewModel.onAmountChanged("-5")
+        viewModel.onCategoryChanged("Categoria")
+        viewModel.onDescriptionChanged("Descrição")
+        viewModel.submit()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as AddTransactionUiState.ValidationError
+        assertTrue(state.errors.contains(TransactionValidationError.AmountMustBePositive))
+        coVerify(exactly = 0) { repository.insert(any()) }
+    }
+
+    @Test
+    fun emptyAmountIsRejected() = runTest(dispatcher) {
+        val repository = mockk<TransactionRepository>()
+        val viewModel = AddTransactionViewModel(repository)
+
+        viewModel.onAmountChanged("")
+        viewModel.onCategoryChanged("c")
+        viewModel.onDescriptionChanged("d")
+        viewModel.submit()
+
+        val state = viewModel.uiState.value as AddTransactionUiState.ValidationError
+        assertTrue(state.errors.contains(TransactionValidationError.InvalidAmount))
+        coVerify(exactly = 0) { repository.insert(any()) }
+    }
+
+    @Test
+    fun blankCategoryIsRejected() = runTest(dispatcher) {
+        val repository = mockk<TransactionRepository>()
+        val viewModel = AddTransactionViewModel(repository)
+
+        viewModel.onAmountChanged("10")
+        viewModel.onCategoryChanged("   ")
+        viewModel.onDescriptionChanged("d")
+        viewModel.submit()
+
+        val state = viewModel.uiState.value as AddTransactionUiState.ValidationError
+        assertTrue(state.errors.contains(TransactionValidationError.EmptyCategory))
+        coVerify(exactly = 0) { repository.insert(any()) }
+    }
+
+    @Test
+    fun blankDescriptionIsRejected() = runTest(dispatcher) {
+        val repository = mockk<TransactionRepository>()
+        val viewModel = AddTransactionViewModel(repository)
+
+        viewModel.onAmountChanged("10")
+        viewModel.onCategoryChanged("c")
+        viewModel.onDescriptionChanged("")
+        viewModel.submit()
+
+        val state = viewModel.uiState.value as AddTransactionUiState.ValidationError
+        assertTrue(state.errors.contains(TransactionValidationError.EmptyDescription))
+        coVerify(exactly = 0) { repository.insert(any()) }
+    }
+
+    @Test
+    fun doubleSubmitPersistsOnlyOnce() = runTest(dispatcher) {
+        val repository = mockk<TransactionRepository>()
+        coEvery { repository.insert(any()) } returns 1L
+        val viewModel = AddTransactionViewModel(repository)
+
+        viewModel.onAmountChanged("10")
+        viewModel.onCategoryChanged("c")
+        viewModel.onDescriptionChanged("d")
+        viewModel.submit()
+        viewModel.submit()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { repository.insert(any()) }
+        assertTrue(viewModel.uiState.value is AddTransactionUiState.Saved)
+    }
+}
