@@ -14,15 +14,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.model.TransactionType
-import br.com.comercio.presentation.theme.Expense
-import br.com.comercio.presentation.theme.Income
+import br.com.comercio.presentation.theme.ExpenseText
+import br.com.comercio.presentation.theme.IncomeText
 import br.com.comercio.presentation.ui.common.formatCurrency
 import br.com.comercio.presentation.ui.common.formatDateTime
 
 @Composable
 fun TransactionListItem(transaction: TransactionEntity) {
     val isIncome = transaction.type == TransactionType.INCOME
-    val valueColor = if (isIncome) Income else Expense
+    val valueColor = if (isIncome) IncomeText else ExpenseText
     val sign = if (isIncome) "+" else "-"
 
     Row(

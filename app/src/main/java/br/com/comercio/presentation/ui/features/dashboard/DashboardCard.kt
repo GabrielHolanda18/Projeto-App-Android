@@ -15,8 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import br.com.comercio.data.local.database.dao.PeriodSummary
-import br.com.comercio.presentation.theme.Expense
-import br.com.comercio.presentation.theme.Income
+import br.com.comercio.presentation.theme.ExpenseText
+import br.com.comercio.presentation.theme.IncomeText
 import br.com.comercio.presentation.ui.common.formatCurrency
 import java.math.BigDecimal
 
@@ -44,12 +44,12 @@ fun DashboardCard(title: String, summary: PeriodSummary?) {
                     style = MaterialTheme.typography.bodyMedium
                 )
             } else {
-                FinancialRow("Entradas", summary.totalIncome, Income)
-                FinancialRow("Saídas", summary.totalExpense, Expense)
+                FinancialRow("Entradas", summary.totalIncome, IncomeText)
+                FinancialRow("Saídas", summary.totalExpense, ExpenseText)
                 FinancialRow(
                     "Saldo",
                     summary.net,
-                    if (summary.isSurplus) Income else Expense
+                    if (summary.isSurplus) IncomeText else ExpenseText
                 )
             }
         }
