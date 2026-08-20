@@ -14,15 +14,10 @@ fun HistoryRoute(
     viewModel: HistoryViewModel = viewModel(factory = HistoryViewModel.Factory)
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val selectedPeriod by viewModel.selectedPeriod.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState) {
         (uiState as? UiState.Error)?.let { snackbarHostState.showSnackbar(it.message) }
     }
 
-    HistoryScreen(
-        uiState = uiState,
-        selectedPeriod = selectedPeriod,
-        onPeriodSelected = viewModel::onPeriodSelected
-    )
+    HistoryScreen(uiState = uiState)
 }
