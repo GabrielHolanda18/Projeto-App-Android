@@ -26,7 +26,7 @@ Aplicativo **100% offline** para registrar entradas e saídas de dinheiro de for
 
 ## Sobre o projeto
 
-O **Comercio** ajuda donos de pequenos comércios a controlar o caixa: registrar o que entrou (vendas) e o que saiu (compras, contas), ver o saldo do dia, do mês e do ano, e consultar o histórico com filtros.
+O **Comercio** ajuda donos de pequenos comércios a controlar o caixa: registrar o que entrou (vendas) e o que saiu (compras, contas), acompanhar o fluxo de caixa por mês e consultar o histórico com busca.
 
 **Por que offline?** O comerciante não depende de internet para trabalhar. Tudo fica no aparelho, protegido com criptografia forte (o mesmo padrão usado para dados bancários). Se o celular for roubado ou perdido, os dados não podem ser lidos por terceiros.
 
@@ -35,9 +35,10 @@ O projeto nasceu com regras rígidas de qualidade: código em Kotlin, interface 
 ## Funcionalidades
 
 **Já implementado:**
-- **Painel inicial (Dashboard):** saldo de entradas e saídas de hoje, do mês e do ano.
+- **Painel Fluxo de Caixa:** abas por mês (Jan..Dez) ou tudo, cards de Ganhos e Gastos, gráfico donut **Ganhos vs Despesas** com o **lucro no centro** e legenda das despesas por categoria.
+- **Nome do estabelecimento:** engrenagem no topo do painel abre "Meu Negócio" — o nome digitado aparece na barra superior do painel e fica salvo no aparelho.
 - **Adicionar lançamento:** registrar entrada ou saída com valor, categoria e descrição (com validação de formulário e proteção contra toque duplo no botão).
-- **Histórico:** lista de lançamentos com filtro por período (hoje, semana, mês, ano, tudo).
+- **Histórico:** lista de lançamentos com busca por categoria/descrição, agrupada por dia com cabeçalhos fixos e sinais +R$ / -R$.
 - **Criptografia total:** o banco de dados é criptografado no aparelho (SQLCipher) e a chave fica protegida pelo cofre de segurança do Android (Keystore).
 - **Exportação CSV pronta:** motor de exportação implementado e testado (a tela que dispara a exportação ainda não existe — ver [Próximas etapas](#próximas-etapas)).
 
@@ -95,7 +96,7 @@ app/src/main/java/br/com/comercio/
     └── ui/features/            #   Telas: dashboard, adicionar, histórico
         └── (cada tela = Rota + Tela + ViewModel)
 
-app/src/test/                   # Testes unitários (16 no total)
+app/src/test/                   # Testes unitários (19 no total)
 app/schemas/                    # Esquema do banco (gerado automaticamente — versionar!)
 ```
 
@@ -107,9 +108,10 @@ app/schemas/                    # Esquema do banco (gerado automaticamente — v
 ./gradlew testDebugUnitTest
 ```
 
-Os 16 testes cobrem:
+Os 19 testes cobrem:
 - **Sanitização CSV** (10 testes): impede que um texto digitado pelo usuário vire uma fórmula executável ao abrir no Excel (vulnerabilidade conhecida como CWE-1236) — ex.: valores começando com `=`, `+`, `-` ou `@` são neutralizados.
 - **Tela de adicionar** (6 testes): happy path (insere exatamente 1 transação), 4 bordas de validação (valor inválido, valor zero, categoria vazia, descrição vazia) e prova de que clicar duas vezes no botão salvar **não duplica** a transação.
+- **Nome do estabelecimento** (3 testes): o campo começa com o nome salvo, salvar grava o nome sem espaços extras e um nome em branco é rejeitado sem chamar o repositório.
 
 ## Decisões técnicas (leia antes de mexer no código)
 
@@ -123,7 +125,7 @@ Este projeto tem regras rígidas decididas e verificadas em fontes oficiais. **N
 
 **Restrições de versão (verificadas em fontes oficiais):**
 - **AGP 8.13.2 — nunca 9.x.** O AGP 9 remove o plugin `org.jetbrains.kotlin.android` que usamos. A linha 8.x do AGP termina no 8.13 (não existe 8.14).
-- **Gradle 8.14.3** (Gradle 9.6+ quebra com AGP 8.x). **KSP 2.3.9** (exige AGP ≥ 8.10).
+- **Gradle 9.3.1** (wrapper versionado; nota: o README antigo dizia 8.14.3, mas o wrapper sempre foi 9.3.1 — o documento estava errado, não o código). **KSP 2.3.9** (exige AGP ≥ 8.10).
 - **Room 2.8.4 — nunca Room 3.x** (mudou de pacote, perdeu recursos que usamos).
 - **SQLCipher**: sempre o artefato `net.zetetic:sqlcipher-android` (o `android-database-sqlcipher` está descontinuado desde 2023).
 - **lifecycle 2.10.0** (2.11.0 exige AGP 9.1+ — já testado e rejeitado).
@@ -146,7 +148,7 @@ Este projeto tem regras rígidas decididas e verificadas em fontes oficiais. **N
 ## Limitações conhecidas
 
 Aceitas de propósito nesta fase (não são bugs):
-- O painel "Hoje" não vira automaticamente à meia-noite — só ao reabrir a tela.
+- O mês selecionado no painel volta ao mês corrente ao reabrir o app (a seleção não persiste entre sessões).
 - O formulário de valor não aceita ponto de milhar ("1.234,56" é rejeitado; "1234,56" é aceito).
 - Soma do banco usa ponto flutuante (erro de ~1e-12; centavos corretos na prática).
 - Mensagens de validação estão no código (não no arquivo de textos do Android).
@@ -164,8 +166,8 @@ Aceitas de propósito nesta fase (não são bugs):
 
 1. **Sync** no Android Studio sem erros.
 2. `./gradlew :app:assembleDebug` gera o APK.
-3. **Teste de ponta a ponta**: rodar no aparelho/emulador; navegar pelas 3 abas; adicionar 1 entrada e 1 saída; conferir painel (Hoje/Mês/Ano), mensagem de sucesso, histórico com filtros e botão desabilitado durante o salvamento.
-4. `./gradlew testDebugUnitTest` — todos os 16 testes verdes.
+3. **Teste de ponta a ponta**: rodar no aparelho/emulador; navegar pelas 3 abas; adicionar 1 entrada e 1 saída; conferir painel (abas de mês, Ganhos/Gastos, donut com o lucro no centro), mensagem de sucesso, histórico com busca e botão desabilitado durante o salvamento.
+4. `./gradlew testDebugUnitTest` — todos os 19 testes verdes.
 
 ---
 
