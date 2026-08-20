@@ -1,10 +1,12 @@
 package br.com.comercio.presentation
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,42 +60,49 @@ fun ComercioApp() {
     Scaffold(
         topBar = {
             if (currentLabel != null) {
-                TopAppBar(
-                    title = {
-                        if (isDashboard) {
-                            Text(
-                                establishmentName.value?.takeIf { it.isNotBlank() }
-                                    ?: "Fluxo de Caixa"
-                            )
-                        } else {
-                            Text(stringResource(currentLabel))
-                        }
-                    },
-                    navigationIcon = {
-                        if (isEstablishment) {
-                            IconButton(onClick = { navController.popBackStack() }) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Voltar"
+                Column {
+                    TopAppBar(
+                        title = {
+                            if (isDashboard) {
+                                Text(
+                                    establishmentName.value?.takeIf { it.isNotBlank() }
+                                        ?: "Fluxo de Caixa",
+                                    style = MaterialTheme.typography.titleMedium
                                 )
+                            } else {
+                                Text(stringResource(currentLabel))
                             }
-                        }
-                    },
-                    actions = {
-                        if (isDashboard) {
-                            IconButton(onClick = { navController.navigate(ESTABLISHMENT_ROUTE) }) {
-                                Icon(
-                                    imageVector = Icons.Filled.Settings,
-                                    contentDescription = "Configurações"
-                                )
+                        },
+                        navigationIcon = {
+                            if (isEstablishment) {
+                                IconButton(onClick = { navController.popBackStack() }) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Voltar"
+                                    )
+                                }
                             }
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        titleContentColor = MaterialTheme.colorScheme.onSurface
+                        },
+                        actions = {
+                            if (isDashboard) {
+                                IconButton(onClick = { navController.navigate(ESTABLISHMENT_ROUTE) }) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Settings,
+                                        contentDescription = "Configurações"
+                                    )
+                                }
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.Transparent,
+                            titleContentColor = MaterialTheme.colorScheme.onSurface
+                        )
                     )
-                )
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        thickness = 1.dp
+                    )
+                }
             }
         },
         bottomBar = {

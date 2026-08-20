@@ -35,7 +35,7 @@ O projeto nasceu com regras rígidas de qualidade: código em Kotlin, interface 
 ## Funcionalidades
 
 **Já implementado:**
-- **Painel Fluxo de Caixa:** abas por mês (Jan..Dez) ou tudo, cards de Ganhos e Gastos, gráfico donut **Ganhos vs Despesas** com o **lucro no centro** (vermelho se negativo, verde se positivo) e lista **Maiores Gastos** — nomes coloridos por categoria, valor em vermelho, com divisórias; barra inferior branca neutra.
+- **Painel Fluxo de Caixa:** abas por mês (Jan..Dez) ou tudo, cards de Ganhos e Gastos, gráfico donut **Ganhos vs Despesas** com o **lucro no centro** (vermelho se negativo, verde se positivo) e lista **Maiores Gastos** — nomes coloridos por categoria, valor em vermelho, com divisórias; barra inferior branca neutra e divisor abaixo da barra superior.
 - **Nome do estabelecimento:** engrenagem no topo do painel abre "Meu Negócio" — o nome digitado aparece na barra superior do painel e fica salvo no aparelho.
 - **Adicionar lançamento:** registrar entrada ou saída com valor, categoria e descrição (com validação de formulário e proteção contra toque duplo no botão).
 - **Histórico:** lista de lançamentos com busca por categoria/descrição, agrupada por dia com cabeçalhos fixos e sinais +R$ / -R$.

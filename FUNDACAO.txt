@@ -334,7 +334,7 @@ presentation/ui/features/dashboard/TopExpensesList.kt — NOVO (Etapa 11),
   Etapa 12 — os nomes coloridos substituem a legenda).
 
 presentation/ui/features/dashboard/DashboardScreen.kt — REESCRITO (Etapa 7),
-  ajustado (Etapas 9 e 12):
+  ajustado (Etapas 9, 12 e 13):
   DashboardScreen(uiState, selectedIndex, onPeriodSelected); Column + scroll;
   título "Fluxo de Caixa" (era "Resumo financeiro") + PeriodTabRow(
   MonthPeriod.values()) + SummaryCards + DonutChart + TopExpensesList.
@@ -349,6 +349,9 @@ presentation/ui/features/dashboard/DashboardScreen.kt — REESCRITO (Etapa 7),
   deslocados); DonutColors agora alimenta os NOMES coloridos do
   TopExpensesList via data.slices.mapIndexed { i, s -> CategoryTotal(...) to
   DonutColors[i % DonutColors.size] }.
+  (Etapa 13) Spacer(24.dp) no topo da Column + Text "Fluxo de Caixa" com
+  headlineSmall + fontWeight Bold (hierarquia sobre a top bar titleMedium).
+  100 linhas.
 
 presentation/ui/features/dashboard/DashboardRoute.kt — adaptado: coleta
   uiState + selectedPeriod, repassa selectedIndex = ordinal e
@@ -405,6 +408,12 @@ presentation/ComercioApp.kt — shell: NavigationBar filtra
   (Etapa 12) NavigationBar com containerColor =
   MaterialTheme.colorScheme.surface e tonalElevation = 8.dp — remove o tom
   lavanda padrão do Material 3 (barra branca neutra).
+  (Etapa 13) topBar = Column { TopAppBar(...); HorizontalDivider(
+  outlineVariant, 1.dp) } — divisor imediatamente abaixo da barra; título
+  do Dashboard em titleMedium (era titleLarge); o título da tela
+  (headlineSmall Bold) é a âncora da página. ATENÇÃO: arquivo com 160
+  linhas (regra de ~150 já era 151 antes) — pendência de refactor
+  (extrair TopBar p/ arquivo próprio) se o usuário quiser.
   Caixa") + action IconButton (Icons.Filled.Settings) navegando para
   ESTABLISHMENT; ESTABLISHMENT -> título "Meu Negócio" (labelRes) +
   navigationIcon de voltar (Icons.AutoMirrored.Filled.ArrowBack ->
@@ -603,6 +612,18 @@ ETAPA 12 — AUDITORIA (2026-08-20):
   ExpenseText, 63 linhas; ComercioApp NavigationBar containerColor = surface
   + tonalElevation 8.dp (barra branca neutra, sem lavanda). Build OK + 19
   testes verdes.
+
+ETAPA 13 — AUDITORIA (2026-08-20):
+- Usuário mandou 2 variantes do mesmo prompt (TopAppBar vs conteúdo); a IA
+  aplicou tudo em uma passada. Resultado convergente e correto.
+- Aplicado: topBar = Column { TopAppBar + HorizontalDivider(outlineVariant,
+  1.dp) } no shell (todas as rotas com top bar); título do Dashboard em
+  titleMedium; Spacer(24.dp) no topo da Column do Dashboard; "Fluxo de
+  Caixa" headlineSmall + Bold. Apenas 2 arquivos tocados.
+- CORRIGIDO NA AUDITORIA: indentação do bloco Column/TopAppBar no
+  ComercioApp.kt (a IA deixou o corpo desalinhado). Build OK + 19 testes.
+- PENDÊNCIA: ComercioApp.kt com 160 linhas (já eram 151 na Etapa 12) —
+  extrair TopBar p/ arquivo próprio se o usuário quiser.
 
 --------------------------------------------------------------------------------
 6. O QUE AINDA NÃO EXISTE (próximas etapas — não duplicar o que já foi feito)
