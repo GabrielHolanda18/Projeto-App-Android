@@ -26,19 +26,13 @@ import br.com.comercio.presentation.ui.common.formatCurrency
 import java.math.BigDecimal
 
 @Composable
-fun SummaryCards(income: BigDecimal, expense: BigDecimal, net: BigDecimal) {
+fun SummaryCards(income: BigDecimal, expense: BigDecimal) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         SummaryCard("Entrada", income, IncomeText, Modifier.weight(1f))
         SummaryCard("Saída", expense, ExpenseText, Modifier.weight(1f))
-        SummaryCard(
-            "Saldo Atual",
-            net,
-            if (net.signum() < 0) ExpenseText else IncomeText,
-            Modifier.weight(1f)
-        )
     }
 }
 

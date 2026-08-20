@@ -307,11 +307,11 @@ presentation/ui/features/dashboard/DashboardViewModel.kt — REESCRITO (Etapa 7)
   stateIn(WhileSubscribed(5_000), Loading); Factory preservada.
 
 presentation/ui/features/dashboard/SummaryCards.kt — NOVO (Etapa 7),
-  ajustado (Etapa 15): Row com 3 Cards (weight(1f), spacedBy 16dp):
-  "Entrada" (indicador verde IncomeText), "Saída" (vermelho ExpenseText) e
-  "Saldo Atual" (cor POR SINAL: ExpenseText se net < 0, senão IncomeText —
-  igual ao centro do donut); valores formatCurrency em negrito.
-  Assinatura: SummaryCards(income, expense, net).
+  ajustado (Etapa 15/16): Row com 2 Cards (weight(1f), spacedBy 16dp):
+  "Entrada" (indicador verde IncomeText) e "Saída" (vermelho ExpenseText),
+  valores formatCurrency em negrito. Assinatura: SummaryCards(income,
+  expense). (O 3º card "Saldo Atual" foi criado na Etapa 15 e REMOVIDO na
+  Etapa 16 a pedido do usuário — o saldo vive no centro do donut.)
   (weight é member de RowScope — NÃO importar.)
 
 presentation/ui/features/dashboard/DonutChart.kt — NOVO (Etapa 7): donut 100%
@@ -319,6 +319,8 @@ presentation/ui/features/dashboard/DonutChart.kt — NOVO (Etapa 7): donut 100%
   fechando 360°; estado vazio desenha halo (surfaceVariant); centro exibe o
   saldo líquido (net) com formatCurrency — cor POR SINAL (Etapa 11):
   ExpenseText (#991B1B) se net < 0, senão IncomeText (#166534).
+  (Etapa 16) Centro agora é uma Column: rótulo "Saldo Atual" (titleSmall,
+  onSurfaceVariant) acima do valor (titleLarge Bold, cor por sinal).
   (Etapa 12) padding do Box 16.dp (era 24) — donut maior; NÃO adicionar
   padding no Canvas (encolheria o desenho; não há clipping por construção).
   Cores das fatias vêm de DonutColors em DashboardScreen.kt — paleta SEM
@@ -651,6 +653,13 @@ ETAPA 15 — AUDITORIA (2026-08-20):
   IncomeText). SummaryCards agora recebe (income, expense, net); chamada em
   DashboardScreen passa data.net. "Maiores Gastos" (lista) permanece.
   Build OK + 19 testes verdes.
+
+ETAPA 16 — AUDITORIA (2026-08-20):
+- Pedido direto do usuário: 3º card "Saldo Atual" NÃO agradou visualmente e
+  foi REMOVIDO (SummaryCards voltou a (income, expense) e 2 cards). O saldo
+  agora aparece no CENTRO DO DONUT com o rótulo "Saldo Atual" (titleSmall,
+  onSurfaceVariant) acima do valor (titleLarge Bold, cor por sinal — mesma
+  lógica anterior). Build OK + 19 testes verdes.
 
 --------------------------------------------------------------------------------
 6. O QUE AINDA NÃO EXISTE (próximas etapas — não duplicar o que já foi feito)
