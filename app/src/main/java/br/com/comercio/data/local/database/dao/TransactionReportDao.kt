@@ -87,4 +87,16 @@ interface TransactionReportDao {
         """
     )
     suspend fun netBalance(): BigDecimal
+
+    @Query(
+        """
+        SELECT category AS categoryKey,
+               printf('%.2f', COALESCE(SUM(CAST(amount AS REAL)), 0)) AS total
+        FROM transactions
+        WHERE type = 'EXPENSE' AND timestamp >= :startInclusive AND timestamp < :endExclusive
+        GROUP BY category
+        ORDER BY total DESC
+        """
+    )
+    suspend fun expensesByCategory(startInclusive: Long, endExclusive: Long): List<CategoryTotal>
 }

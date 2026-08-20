@@ -1,5 +1,6 @@
 package br.com.comercio.domain.repository
 
+import br.com.comercio.data.local.database.dao.CategoryTotal
 import br.com.comercio.data.local.database.dao.PeriodSummary
 import br.com.comercio.data.local.database.dao.PeriodTotals
 import br.com.comercio.data.model.TransactionEntity
@@ -26,6 +27,8 @@ interface TransactionRepository {
     fun observeTotals(start: Long, end: Long): Flow<PeriodTotals>
 
     fun observeNetBalance(): Flow<BigDecimal>
+
+    fun observeExpensesByCategory(start: Long, end: Long): Flow<List<CategoryTotal>>
 
     suspend fun getById(id: String): TransactionEntity?
 

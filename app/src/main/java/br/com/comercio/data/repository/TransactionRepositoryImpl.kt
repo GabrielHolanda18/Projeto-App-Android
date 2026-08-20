@@ -1,5 +1,6 @@
 package br.com.comercio.data.repository
 
+import br.com.comercio.data.local.database.dao.CategoryTotal
 import br.com.comercio.data.local.database.dao.PeriodSummary
 import br.com.comercio.data.local.database.dao.PeriodTotals
 import br.com.comercio.data.local.database.dao.TransactionDao
@@ -55,6 +56,11 @@ class TransactionRepositoryImpl(
     override fun observeNetBalance(): Flow<BigDecimal> =
         transactionDao.observeAll().flatMapLatest {
             flow { emit(transactionReportDao.netBalance()) }
+        }
+
+    override fun observeExpensesByCategory(start: Long, end: Long): Flow<List<CategoryTotal>> =
+        transactionDao.observeAll().flatMapLatest {
+            flow { emit(transactionReportDao.expensesByCategory(start, end)) }
         }
 
     override suspend fun getById(id: String): TransactionEntity? = transactionDao.getById(id)
