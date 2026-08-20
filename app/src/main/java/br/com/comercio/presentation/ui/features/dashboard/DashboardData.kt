@@ -1,9 +1,16 @@
 package br.com.comercio.presentation.ui.features.dashboard
 
-import br.com.comercio.data.local.database.dao.PeriodSummary
+import java.math.BigDecimal
+
+data class DashboardSlice(
+    val categoryKey: String,
+    val value: BigDecimal,
+    val fraction: Float
+)
 
 data class DashboardData(
-    val today: PeriodSummary?,
-    val thisMonth: PeriodSummary?,
-    val thisYear: PeriodSummary?
+    val income: BigDecimal,
+    val expense: BigDecimal,
+    val net: BigDecimal,
+    val slices: List<DashboardSlice>
 )

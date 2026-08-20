@@ -14,10 +14,15 @@ fun DashboardRoute(
     viewModel: DashboardViewModel = viewModel(factory = DashboardViewModel.Factory)
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val selectedPeriod by viewModel.selectedPeriod.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState) {
         (uiState as? UiState.Error)?.let { snackbarHostState.showSnackbar(it.message) }
     }
 
-    DashboardScreen(uiState = uiState)
+    DashboardScreen(
+        uiState = uiState,
+        selectedIndex = selectedPeriod.ordinal,
+        onPeriodSelected = viewModel::selectPeriod
+    )
 }
