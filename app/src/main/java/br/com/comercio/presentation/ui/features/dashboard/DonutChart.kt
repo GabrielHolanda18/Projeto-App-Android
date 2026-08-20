@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import br.com.comercio.presentation.theme.ExpenseText
+import br.com.comercio.presentation.theme.IncomeText
 import br.com.comercio.presentation.ui.common.formatCurrency
 import java.math.BigDecimal
 
@@ -78,7 +80,7 @@ fun DonutChart(
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurface
+            color = if (net.signum() < 0) ExpenseText else IncomeText
         )
     }
 }

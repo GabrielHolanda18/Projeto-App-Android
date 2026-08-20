@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import br.com.comercio.data.local.database.dao.CategoryTotal
 import br.com.comercio.presentation.ui.common.ErrorView
 import br.com.comercio.presentation.ui.common.LoadingView
 import br.com.comercio.presentation.ui.common.MonthPeriod
@@ -80,6 +81,9 @@ private fun DashboardContent(
             categories = data.slices.mapIndexed { index, slice ->
                 slice.categoryKey to DonutColors[index % DonutColors.size]
             }
+        )
+        TopExpensesList(
+            categories = data.slices.map { CategoryTotal(it.categoryKey, it.value) }
         )
     }
 }

@@ -136,9 +136,10 @@
               │   ├── DashboardRoute.kt             *
               │   ├── DashboardScreen.kt            * (REESCRITO)
               │   ├── DashboardViewModel.kt         * (REESCRITO)
-              │   ├── DonutChart.kt                 * (NOVO na Etapa 7)
+              │   ├── DonutChart.kt                 * (NOVO na Etapa 7; cor do saldo por sinal na Etapa 11)
               │   ├── PeriodTabRow.kt               * (NOVO na Etapa 6)
-              │   └── SummaryCards.kt               * (NOVO na Etapa 7)
+              │   ├── SummaryCards.kt               * (NOVO na Etapa 7)
+              │   └── TopExpensesList.kt            * (NOVO na Etapa 11)
               └── history/
                   ├── HistoryRoute.kt               * (SIMPLIFICADO)
                   ├── HistoryScreen.kt              * (REESCRITO)
@@ -313,8 +314,18 @@ presentation/ui/features/dashboard/SummaryCards.kt — NOVO (Etapa 7): Row com 2
 presentation/ui/features/dashboard/DonutChart.kt — NOVO (Etapa 7): donut 100%
   Canvas (drawArc + Stroke, sem libs); fatias (cor, fração) com último arco
   fechando 360°; estado vazio desenha halo (surfaceVariant); centro exibe o
-  saldo líquido (net) com formatCurrency. Cores das fatias vêm de DonutColors
-  em DashboardScreen.kt — paleta SEM roxo (corrigido na auditoria).
+  saldo líquido (net) com formatCurrency — cor POR SINAL (Etapa 11):
+  ExpenseText (#991B1B) se net < 0, senão IncomeText (#166534).
+  Cores das fatias vêm de DonutColors em DashboardScreen.kt — paleta SEM
+  roxo (corrigido na auditoria).
+
+presentation/ui/features/dashboard/TopExpensesList.kt — NOVO (Etapa 11):
+  TopExpensesList(categories: List<CategoryTotal>) — recebe a lista já
+  ordenada (maior -> menor, da query expensesByCategory); se vazia não
+  renderiza nada. Título "Maiores Gastos" (titleMedium); cada item: Row
+  SpaceBetween — nome à esquerda (bodyMedium, onSurface) e valor à direita
+  (bodyMedium, ExpenseText, formatCurrency), padding h4 v10; HorizontalDivider
+  (outlineVariant) entre itens. SEM chips.
 
 presentation/ui/features/dashboard/DashboardScreen.kt — REESCRITO (Etapa 7),
   ajustado (Etapa 9):
@@ -379,6 +390,9 @@ presentation/ComercioApp.kt — shell: NavigationBar filtra
   popBackStack); ADD/HISTORY inalteradas. O nome é relido via
   remember(currentDestination?.route) com mutableStateOf — ao voltar de
   ESTABLISHMENT, a chave muda e a top bar atualiza sozinha.
+  (Etapa 11) topBar transparente: containerColor = Color.Transparent e
+  titleContentColor = onSurface (o verde primaryContainer foi removido —
+  vale para TODAS as rotas).
 
 presentation/ui/features/establishment/EstablishmentUiState.kt — data class:
   input, isSaving, saved, error.
@@ -543,6 +557,16 @@ AUDITORIA GERAL (2026-08-20):
   (opcional)"; teste blankDescriptionIsRejected virou blankDescriptionIsAccepted
   (salva com descrição vazia; o extrato mostra "Sem descrição").
   Validações restantes: valor inválido, valor não-positivo, categoria vazia.
+
+ETAPA 11 — AUDITORIA (2026-08-20):
+- IA aplicou o prompt ETAPA 11 (CORRIGIDA) com fidelidade: top bar
+  transparente (onSurface), saldo do donut por sinal (ExpenseText se
+  negativo, IncomeText se positivo/zero), TopExpensesList novo (59 linhas,
+  CategoryTotal, sem chips, divider outlineVariant, vazio -> nada) e
+  integração no DashboardContent abaixo da CategoryLegend (map p/ CategoryTotal).
+  Verificado no disco: sem roxo, sem mock, sem rememberTextMeasurer,
+  ComercioApp lógica de navegação intacta, DonutChart só ganhou a cor do
+  texto central. Build OK + 19 testes verdes.
 
 --------------------------------------------------------------------------------
 6. O QUE AINDA NÃO EXISTE (próximas etapas — não duplicar o que já foi feito)
