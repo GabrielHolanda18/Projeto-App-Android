@@ -351,7 +351,9 @@ presentation/ui/features/dashboard/DashboardScreen.kt — REESCRITO (Etapa 7),
   DonutColors[i % DonutColors.size] }.
   (Etapa 13) Spacer(24.dp) no topo da Column + Text "Fluxo de Caixa" com
   headlineSmall + fontWeight Bold (hierarquia sobre a top bar titleMedium).
-  100 linhas.
+  (Etapa 14) Spacer(24.dp) REMOVIDO (respiro agora é divisor + padding
+  16.dp); NUNCA adicionar innerPadding aqui (o NavHost no shell já o
+  aplica — duplicaria a margem). 97 linhas.
 
 presentation/ui/features/dashboard/DashboardRoute.kt — adaptado: coleta
   uiState + selectedPeriod, repassa selectedIndex = ordinal e
@@ -414,6 +416,10 @@ presentation/ComercioApp.kt — shell: NavigationBar filtra
   (headlineSmall Bold) é a âncora da página. ATENÇÃO: arquivo com 160
   linhas (regra de ~150 já era 151 antes) — pendência de refactor
   (extrair TopBar p/ arquivo próprio) se o usuário quiser.
+  (Etapa 14) CenterAlignedTopAppBar (import substituído; OptIn já existia).
+  Título centralizado fica levemente deslocado no Dashboard porque só há a
+  engrenagem à direita (sem ícone à esquerda) — comportamento padrão do M3,
+  aceito pelo usuário (avaliar visualmente). 160 linhas (pendência mantida).
   Caixa") + action IconButton (Icons.Filled.Settings) navegando para
   ESTABLISHMENT; ESTABLISHMENT -> título "Meu Negócio" (labelRes) +
   navigationIcon de voltar (Icons.AutoMirrored.Filled.ArrowBack ->
@@ -624,6 +630,16 @@ ETAPA 13 — AUDITORIA (2026-08-20):
   ComercioApp.kt (a IA deixou o corpo desalinhado). Build OK + 19 testes.
 - PENDÊNCIA: ComercioApp.kt com 160 linhas (já eram 151 na Etapa 12) —
   extrair TopBar p/ arquivo próprio se o usuário quiser.
+
+ETAPA 14 — AUDITORIA (2026-08-20):
+- IA seguiu o prompt ETAPA 14 (CORRIGIDA) com fidelidade: CenterAlignedTopAppBar
+  no shell (import trocado, OptIn já existia), título titleMedium mantido,
+  engrenagem e voltar intactos, cores transparentes intactas; Spacer(24.dp)
+  removido do DashboardContent junto com os imports Spacer/height; PASSOS
+  3/4/5 sem mudança (sem innerPadding duplicado, divisor mantido, título
+  headlineSmall Bold à esquerda). Só 2 arquivos tocados (diff: +2/-5).
+- Verificado no disco: indentação ok; innerPadding só no NavHost;
+  padding(16.dp) da Column intacto. Build OK + 19 testes verdes.
 
 --------------------------------------------------------------------------------
 6. O QUE AINDA NÃO EXISTE (próximas etapas — não duplicar o que já foi feito)
