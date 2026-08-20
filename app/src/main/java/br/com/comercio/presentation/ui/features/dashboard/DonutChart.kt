@@ -34,7 +34,7 @@ fun DonutChart(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .padding(24.dp),
+            .padding(16.dp),
         contentAlignment = Alignment.Center
     ) {
         val haloColor = MaterialTheme.colorScheme.surfaceVariant

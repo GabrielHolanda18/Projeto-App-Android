@@ -2,15 +2,11 @@ package br.com.comercio.presentation.ui.features.dashboard
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -77,13 +73,11 @@ private fun DashboardContent(
         )
         SummaryCards(income = data.income, expense = data.expense)
         DonutChart(net = data.net, slices = reachSlices(data.income, data.expense))
-        CategoryLegend(
-            categories = data.slices.mapIndexed { index, slice ->
-                slice.categoryKey to DonutColors[index % DonutColors.size]
-            }
-        )
         TopExpensesList(
-            categories = data.slices.map { CategoryTotal(it.categoryKey, it.value) }
+            categories = data.slices.mapIndexed { index, slice ->
+                CategoryTotal(slice.categoryKey, slice.value) to
+                    DonutColors[index % DonutColors.size]
+            }
         )
     }
 }
@@ -98,30 +92,4 @@ private fun reachSlices(
         Income to income.divide(total, 4, RoundingMode.HALF_UP).toFloat(),
         Expense to expense.divide(total, 4, RoundingMode.HALF_UP).toFloat()
     )
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun CategoryLegend(
-    categories: List<Pair<String, Color>>
-) {
-    FlowRow(
-        modifier = Modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        categories.forEach { (label, color) ->
-            Surface(
-                color = color.copy(alpha = 0.16f),
-                contentColor = color,
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                )
-            }
-        }
-    }
 }

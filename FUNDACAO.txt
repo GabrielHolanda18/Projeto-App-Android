@@ -316,30 +316,39 @@ presentation/ui/features/dashboard/DonutChart.kt — NOVO (Etapa 7): donut 100%
   fechando 360°; estado vazio desenha halo (surfaceVariant); centro exibe o
   saldo líquido (net) com formatCurrency — cor POR SINAL (Etapa 11):
   ExpenseText (#991B1B) se net < 0, senão IncomeText (#166534).
+  (Etapa 12) padding do Box 16.dp (era 24) — donut maior; NÃO adicionar
+  padding no Canvas (encolheria o desenho; não há clipping por construção).
   Cores das fatias vêm de DonutColors em DashboardScreen.kt — paleta SEM
   roxo (corrigido na auditoria).
 
-presentation/ui/features/dashboard/TopExpensesList.kt — NOVO (Etapa 11):
-  TopExpensesList(categories: List<CategoryTotal>) — recebe a lista já
-  ordenada (maior -> menor, da query expensesByCategory); se vazia não
-  renderiza nada. Título "Maiores Gastos" (titleMedium); cada item: Row
-  SpaceBetween — nome à esquerda (bodyMedium, onSurface) e valor à direita
-  (bodyMedium, ExpenseText, formatCurrency), padding h4 v10; HorizontalDivider
-  (outlineVariant) entre itens. SEM chips.
+presentation/ui/features/dashboard/TopExpensesList.kt — NOVO (Etapa 11),
+  ajustado (Etapa 12):
+  TopExpensesList(categories: List<Pair<CategoryTotal, Color>>) — recebe a
+  lista já ordenada (maior -> menor, da query expensesByCategory); se vazia
+  não renderiza nada. Título "Maiores Gastos" (titleMedium); cada item: Row
+  SpaceBetween — NOME à esquerda (bodyMedium SemiBold) na cor categórica
+  escurecida via lerp(cor, Color.Black, 0.35f) p/ legibilidade (import
+  androidx.compose.ui.graphics.lerp — top-level, NÃO Color.lerp) e valor à
+  direita (bodyMedium, ExpenseText, formatCurrency), padding h4 v10;
+  HorizontalDivider (outlineVariant) entre itens. SEM chips (removidos na
+  Etapa 12 — os nomes coloridos substituem a legenda).
 
 presentation/ui/features/dashboard/DashboardScreen.kt — REESCRITO (Etapa 7),
-  ajustado (Etapa 9):
+  ajustado (Etapas 9 e 12):
   DashboardScreen(uiState, selectedIndex, onPeriodSelected); Column + scroll;
   título "Fluxo de Caixa" (era "Resumo financeiro") + PeriodTabRow(
-  MonthPeriod.values()) + SummaryCards + DonutChart + CategoryLegend (FlowRow
-  de chips com cor alpha 0.16). DonutColors: paleta de fatias (verde,
-  azul-céu, âmbar, azul, teal, laranja, cinza-ardósia).
+  MonthPeriod.values()) + SummaryCards + DonutChart + TopExpensesList.
+  DonutColors: paleta de fatias (verde, azul-céu, âmbar, azul, teal,
+  laranja, cinza-ardósia).
   (Etapa 9) Donut = GANHOS vs DESPESAS: reachSlices(income, expense) monta 2
   arcos — Income (#16A34A) fração income/(income+expense) e Expense (#DC2626)
   fração expense/(income+expense), divisão com 4 casas HALF_UP; se total==0
   passa lista vazia (DonutChart desenha halo); o centro continua mostrando o
-  LUCRO (net). CategoryLegend (despesas por categoria) mantida abaixo — o
-  donut não usa mais DonutColors (só a legenda usa).
+  LUCRO (net).
+  (Etapa 12) CategoryLegend REMOVIDA (chips descartados pelo usuário — ficavam
+  deslocados); DonutColors agora alimenta os NOMES coloridos do
+  TopExpensesList via data.slices.mapIndexed { i, s -> CategoryTotal(...) to
+  DonutColors[i % DonutColors.size] }.
 
 presentation/ui/features/dashboard/DashboardRoute.kt — adaptado: coleta
   uiState + selectedPeriod, repassa selectedIndex = ordinal e
@@ -384,6 +393,18 @@ presentation/navigation/Destination.kt — enum com 4 destinos; AGORA tem flag
 presentation/ComercioApp.kt — shell: NavigationBar filtra
   Destination.entries por showInBottomBar; topBar por rota:
   DASHBOARD -> título = nome do estabelecimento salvo (fallback "Fluxo de
+  Caixa") + action IconButton (Icons.Filled.Settings) navegando para
+  ESTABLISHMENT; ESTABLISHMENT -> título "Meu Negócio" (labelRes) +
+  navigationIcon de voltar (Icons.AutoMirrored.Filled.ArrowBack ->
+  popBackStack); ADD/HISTORY inalteradas. O nome é relido via
+  remember(currentDestination?.route) com mutableStateOf — ao voltar de
+  ESTABLISHMENT, a chave muda e a top bar atualiza sozinha.
+  (Etapa 11) topBar transparente: containerColor = Color.Transparent e
+  titleContentColor = onSurface (o verde primaryContainer foi removido —
+  vale para TODAS as rotas).
+  (Etapa 12) NavigationBar com containerColor =
+  MaterialTheme.colorScheme.surface e tonalElevation = 8.dp — remove o tom
+  lavanda padrão do Material 3 (barra branca neutra).
   Caixa") + action IconButton (Icons.Filled.Settings) navegando para
   ESTABLISHMENT; ESTABLISHMENT -> título "Meu Negócio" (labelRes) +
   navigationIcon de voltar (Icons.AutoMirrored.Filled.ArrowBack ->
@@ -567,6 +588,21 @@ ETAPA 11 — AUDITORIA (2026-08-20):
   Verificado no disco: sem roxo, sem mock, sem rememberTextMeasurer,
   ComercioApp lógica de navegação intacta, DonutChart só ganhou a cor do
   texto central. Build OK + 19 testes verdes.
+
+ETAPA 12 — AUDITORIA (2026-08-20):
+- DECISÃO DO USUÁRIO: chips da CategoryLegend REMOVIDOS (ficavam deslocados
+  sem utilidade no gráfico); os NOMES da lista "Maiores Gastos" passaram a
+  ser coloridos para preservar o código de cores das categorias.
+- IA aplicou o prompt ETAPA 12 (CORRIGIDA) com fidelidade: DonutChart Box
+  padding 24 -> 16dp (donut maior; nada no Canvas — não há clipping por
+  construção); DashboardScreen sem CategoryLegend e sem imports órfãos
+  (FlowRow, ExperimentalLayoutApi, RoundedCornerShape, Surface), 95 linhas;
+  TopExpensesList agora List<Pair<CategoryTotal, Color>>, nome com
+  lerp(cor, Color.Black, 0.35f) (import androidx.compose.ui.graphics.lerp —
+  top-level; a IA errou com Color.lerp e corrigiu sozinha) + SemiBold, valor
+  ExpenseText, 63 linhas; ComercioApp NavigationBar containerColor = surface
+  + tonalElevation 8.dp (barra branca neutra, sem lavanda). Build OK + 19
+  testes verdes.
 
 --------------------------------------------------------------------------------
 6. O QUE AINDA NÃO EXISTE (próximas etapas — não duplicar o que já foi feito)
