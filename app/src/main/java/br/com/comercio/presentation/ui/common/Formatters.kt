@@ -6,7 +6,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val currencyFormat: NumberFormat = NumberFormat.getCurrencyInstance(Locale.getDefault())
+private val currencyFormat: NumberFormat =
+    NumberFormat.getCurrencyInstance(Locale.forLanguageTag("pt-BR"))
 
 private val dateTimeFormat: SimpleDateFormat =
     SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
