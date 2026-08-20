@@ -1,0 +1,457 @@
+================================================================================
+ FUNDAÇÃO DO PROJETO — CONTROLE FINANCEIRO PARA PEQUENOS COMÉRCIOS
+================================================================================
+ Arquivo de contexto para agentes de IA e desenvolvedores.
+ LEIA ESTE ARQUIVO ANTES DE ALTERAR OU ADICIONAR QUALQUER CÓDIGO.
+ Atualizado em: 2026-08-20 (após ETAPAS 5–8: design system, abas de período,
+ dashboard reformulado e extrato com busca/agrupamento).
+ Package raiz: br.com.comercio
+ Repositório git ativo: https://github.com/GabrielHolanda18/Projeto-App-Android
+ (branch master). README.md existe para humanos — ESTE arquivo é o contexto
+ técnico para IAs.
+
+--------------------------------------------------------------------------------
+1. DIRETIVAS RÍGIDAS DO PROJETO
+--------------------------------------------------------------------------------
+- Kotlin nativo (sem Java novo, sem Flutter/React Native).
+- Jetpack Compose para UI (Material 3).
+- Room Database com criptografia em repouso via SQLCipher.
+- Segurança de chaves via Android Keystore.
+- Arquivos enxutos: cada arquivo abaixo de ~150 linhas.
+- Fail-fast: erros de segurança/consistência nunca têm fallback silencioso.
+- SEM APIs deprecadas (androidx.security:security-crypto foi REJEITADO —
+  deprecado oficialmente desde 1.1.0/jul-2025). Locale: usar
+  Locale.forLanguageTag (o construtor Locale("pt","BR") é deprecado).
+- Código sem comentários. Documentação apenas em KDoc se solicitado.
+- Mudanças cirúrgicas: alterar apenas o necessário, sem "melhorar" código
+  adjacente. SEM código morto: ao substituir um arquivo, remover o antigo e
+  confirmar por busca (grep) que nada mais o referencia.
+- SEM cor roxa no design (identidade verde-commerce, "confiança financeira").
+
+--------------------------------------------------------------------------------
+2. STACK VERIFICADA (compatibilidade confirmada em fontes oficiais em 2026)
+--------------------------------------------------------------------------------
+  Componente                  Versão        Observações
+  ---------------------------------------------------------------------------
+  AGP                         8.13.2        NUNCA AGP 9.x: remove o plugin
+                                            org.jetbrains.kotlin.android (em uso).
+                                            A linha 8.x do AGP TERMINA no 8.13
+                                            (não existe 8.14). Kotlin 2.3.21
+                                            suporta AGP 8.2.2–9.0.0.
+  Kotlin                      2.3.21
+  KSP                         2.3.9         Mínimo AGP 8.10.0.
+  Gradle                      9.3.1         Versão REAL do wrapper
+                                            (gradle/wrapper/gradle-wrapper.properties).
+                                            Gradle 9.6+ quebra com AGP 8.x.
+                                            O wrapper NÃO é 8.14.3 — não regredir.
+  JDK                         17+          Compile/target Java 17; na máquina o
+                                            JAVA_HOME é Amazon Corretto 25
+                                            (C:\Users\gabri\.jdks\corretto-25.0.3).
+  compileSdk / targetSdk      37 / 35       compileSdk 37 (exigido pelas libs);
+                                            targetSdk 35; minSdk 24. Aviso do
+                                            AGP sobre compileSdk 37 é suprimido
+                                            (android.suppressUnsupportedCompileSdk=37.0).
+  Room                        2.8.4         androidx.room:room-{runtime,ktx,
+                                            compiler}. NUNCA Room 3.x.
+  SQLCipher                   4.18.0        net.zetetic:sqlcipher-android.
+                                            NUNCA android-database-sqlcipher (EOL).
+                                            API: net.zetetic.database.sqlcipher.*
+  Compose BOM                 2026.06.00   Foundation resolve p/ 1.11.3.
+  navigation-compose          2.9.8         ESTÁVEL (2.10 ainda é alpha — fora).
+  lifecycle                   2.10.0        2.11.0 exige AGP 9.1+ (rejeitado —
+                                            verificado no aar-metadata).
+  core-ktx / activity-compose 1.18.0 / 1.13.0
+  Testes: junit 4.13.2, kotlinx-coroutines-test 1.10.2, mockk 1.13.17.
+
+  Todas as versões vivem em: gradle/libs.versions.toml (Version Catalog).
+  SEMPRE atualizar o catalog e usar os accessors (libs.xxx) nos build files.
+
+--------------------------------------------------------------------------------
+3. ESTRUTURA DE DIRETÓRIOS (ESTADO ATUAL — arquivos existentes marcados com *)
+--------------------------------------------------------------------------------
+  app/src/main/java/br/com/comercio/
+  ├── ComercioApplication.kt                        * (Application raiz)
+  ├── MainActivity.kt                               * (enableEdgeToEdge + setContent)
+  ├── data/
+  │   ├── local/
+  │   │   ├── database/
+  │   │   │   ├── AppDatabase.kt                    * (SQLCipher + loadLibrary)
+  │   │   │   ├── Converters.kt                     *
+  │   │   │   └── dao/
+  │   │   │       ├── CategoryTotal.kt              * (NOVO: categoria + total)
+  │   │   │       ├── PeriodSummary.kt              *
+  │   │   │       ├── PeriodTotals.kt               *
+  │   │   │       ├── TransactionDao.kt             *
+  │   │   │       └── TransactionReportDao.kt       * (+ expensesByCategory)
+  │   │   └── security/
+  │   │       └── KeyManager.kt                     *
+  │   ├── model/                                    (entidades Room)
+  │   │   ├── TransactionEntity.kt                  *
+  │   │   └── TransactionType.kt                    *
+  │   ├── export/                                   (CSV — Etapa 4)
+  │   │   ├── CsvExportProvider.kt                  *
+  │   │   ├── CsvExportResult.kt                    *
+  │   │   ├── CsvExportService.kt                   *
+  │   │   ├── CsvFormatter.kt                       *
+  │   │   └── CsvSanitizer.kt                       *
+  │   └── repository/
+  │       ├── RepositoryProvider.kt                 * (DI manual)
+  │       └── TransactionRepositoryImpl.kt          * (+ observeExpensesByCategory)
+  ├── domain/
+  │   └── repository/
+  │       └── TransactionRepository.kt              * (interface)
+  └── presentation/
+      ├── ComercioApp.kt                            * (Scaffold + NavHost)
+      ├── theme/
+      │   ├── Color.kt                              * (REESCRITO na Etapa 5)
+      │   ├── Theme.kt                              * (+ LocalSemanticColors)
+      │   └── Type.kt                               * (tnum)
+      ├── navigation/
+      │   └── Destination.kt                        *
+      └── ui/
+          ├── common/
+          │   ├── Formatters.kt                     * (locale pt-BR fixo)
+          │   ├── MonthPeriod.kt                    * (NOVO na Etapa 6)
+          │   ├── StatusViews.kt                    *
+          │   └── UiState.kt                        *
+          └── features/
+              ├── add/                              (INTOCADO nas Etapas 5–8)
+              │   ├── AddTransactionFormState.kt    *
+              │   ├── AddTransactionRoute.kt        *
+              │   ├── AddTransactionScreen.kt       *
+              │   ├── AddTransactionUiState.kt      *
+              │   ├── AddTransactionViewModel.kt    *
+              │   ├── TransactionValidator.kt       *
+              │   └── components/FormTextField.kt   *
+              ├── dashboard/
+              │   ├── DashboardData.kt              * (REESCRITO: slices)
+              │   ├── DashboardRoute.kt             *
+              │   ├── DashboardScreen.kt            * (REESCRITO)
+              │   ├── DashboardViewModel.kt         * (REESCRITO)
+              │   ├── DonutChart.kt                 * (NOVO na Etapa 7)
+              │   ├── PeriodTabRow.kt               * (NOVO na Etapa 6)
+              │   └── SummaryCards.kt               * (NOVO na Etapa 7)
+              └── history/
+                  ├── HistoryRoute.kt               * (SIMPLIFICADO)
+                  ├── HistoryScreen.kt              * (REESCRITO)
+                  ├── HistoryViewModel.kt           * (SIMPLIFICADO)
+                  ├── SearchBarUI.kt                * (NOVO na Etapa 8)
+                  └── TransactionListUI.kt          * (NOVO na Etapa 8)
+
+  REMOVIDOS (não recriar): presentation/ui/common/TimePeriod.kt,
+  presentation/ui/features/history/TransactionListItem.kt,
+  presentation/ui/features/dashboard/DashboardCard.kt.
+
+  Outros arquivos raiz:
+  ├── settings.gradle.kts, build.gradle.kts, gradle.properties,
+  ├── gradle/libs.versions.toml, gradle/wrapper/*, gradlew(.bat)
+  ├── README.md                                    (documentação p/ humanos)
+  ├── FUNDACAO.txt                                 (ESTE arquivo — contexto p/ IAs)
+  └── app/
+      ├── build.gradle.kts, proguard-rules.pro
+      ├── schemas/br.com.comercio.data.local.database.AppDatabase/1.json
+      └── src/
+          ├── main/AndroidManifest.xml, res/values/strings.xml
+          └── test/java/br/com/comercio/
+              ├── data/export/CsvExportServiceTest.kt              *
+              └── presentation/ui/features/add/AddTransactionViewModelTest.kt *
+
+--------------------------------------------------------------------------------
+4. MAPA DOS ARQUIVOS EXISTENTES (o que cada um faz — leia antes de alterar)
+--------------------------------------------------------------------------------
+
+gradle/libs.versions.toml — Version Catalog central (ver §2). Acessores libs.xxx.
+
+gradle.properties — jvmargs, useAndroidX, nonTransitiveRClass, kotlin.code.style,
+  suppressUnsupportedCompileSdk=37.0. (Flags AGP 9 foram REMOVIDAS — não readicionar.)
+
+app/build.gradle.kts — namespace/applicationId br.com.comercio; compileSdk 37;
+  minSdk 24; targetSdk 35; Java 17 (compileOptions + jvmTarget); compose = true;
+  ksp { arg("room.schemaLocation", "$projectDir/schemas") }.
+
+data/local/security/KeyManager.kt — chave AES-256-GCM no AndroidKeyStore
+  (alias "br.com.comercio.master_key"), StrongBox tentado em API 28+ com fallback
+  TEE; passphrase SQLCipher de 32 bytes cifrada (AES/GCM, IV 12B) e persistida
+  Base64 em SharedPreferences (br.com.comercio.secure_prefs). API:
+  getOrCreateDatabasePassphrase(context) (idempotente, @Synchronized),
+  hasDatabasePassphrase(context). Fail-fast via KeyManagerException.
+
+data/model/TransactionEntity.kt — @Entity("transactions"); PK = UUIDv4 gerado
+  na aplicação (TransactionEntity.create()); campos id/type/amount/category/
+  timestamp(epoch millis UTC)/description. init com require() fail-fast
+  (id não-branco, amount >= 0, category não-branca). category é TEXTO LIVRE
+  (não há enum de categorias — ver regra de ícones na Etapa 8, §5).
+
+data/local/database/dao/TransactionDao.kt — abstract class (padrão Room p/
+  @Transaction em método com corpo); insert(ABORT)/insertOrReplace(REPLACE)/
+  update/delete/getById/observeAll/observeByType/observeBetween(half-open)/
+  deleteById/count/exists/applyBatch.
+
+data/local/database/dao/TransactionReportDao.kt — agregações SQL puras:
+  sumByDay(%Y-%m-%d)/sumByWeek(%G-%V — semana ISO)/sumByMonth(%Y-%m)/
+  sumByYear(%Y) — todas (startInclusive, endExclusive) retornando
+  List<PeriodSummary>; totalsBetween -> PeriodTotals; netBalance -> BigDecimal;
+  expensesByCategory(start, end) -> List<CategoryTotal> (GROUP BY category,
+  WHERE type='EXPENSE', ORDER BY total DESC). Projeções com printf('%.2f', ...)
+  e CAST AS REAL (caveat de ponto flutuante ~1e-12 — aceito).
+
+data/local/database/dao/CategoryTotal.kt — data class (categoryKey, total).
+
+data/local/database/AppDatabase.kt — @Database(entities=[TransactionEntity],
+  version=1, exportSchema=true) + @TypeConverters(Converters::class);
+  getInstance (double-checked locking); build(): System.loadLibrary("sqlcipher")
+  ANTES de tudo (obrigatório no sqlcipher-android 4.x), passphrase via KeyManager,
+  SupportOpenHelperFactory (net.zetetic.database.sqlcipher). Arquivo comercio.db.
+  O segredo vive APENAS no KeyManager.
+
+domain/repository/TransactionRepository.kt — interface: observeAll/observeByType/
+  observeBetween (Flow), observeSummaryDay/Week/Month/Year, observeTotals,
+  observeNetBalance, observeExpensesByCategory(start, end) -> Flow<List<CategoryTotal>>,
+  getById/insert/insertAll/update/delete/deleteById.
+
+data/repository/TransactionRepositoryImpl.kt — relatórios reativos: NUNCA
+  consulta one-shot direto — usar SEMPRE o wrapper
+  observeAll().flatMapLatest { flow { emit(querySuspensa) } }
+  (reativo sem feedback loop; @OptIn(ExperimentalCoroutinesApi)).
+
+data/export/ — CsvSanitizer (CWE-1236: prefixa ' em = + - @; aspas em vírgula/
+  aspas/espaços; aspas duplicadas), CsvFormatter (header + linha por entidade,
+  TODO texto de usuário passa pelo sanitizer), CsvExportService (I/O fail-fast:
+  CancellationException relançada; FileNotFoundException -> PERMISSION_DENIED;
+  "No space" -> DISK_FULL; vazio -> EMPTY_SOURCE; comercio_<epoch>.csv no
+  cacheDir injetado), CsvExportResult (sealed Success/Error), CsvExportProvider
+  (DI manual).
+
+presentation/theme/Color.kt — REESCRITO (Etapa 5): paleta verde-commerce SEM
+  roxo (Primary #00672F esmeralda; Background #F8F9FA; Surface branco;
+  SurfaceVariant #E3E8E2 etc.). Semânticas: Income #16A34A e Expense #DC2626
+  (APENAS para indicadores/ícones — fundos claros) e IncomeText #166534 /
+  ExpenseText #991B1B (para TEXTO, contraste WCAG AA ~7:1 e ~6,6:1).
+  REGRA: texto SEMPRE com as variantes *Text; brilhantes só como indicador.
+
+presentation/theme/Theme.kt — REESCRITO (Etapa 5): lightColorScheme forçado
+  (sem dark theme); data class SemanticColors (income/expense/incomeText/
+  expenseText); LocalSemanticColors (staticCompositionLocalOf); extension
+  MaterialTheme.comercioColors para acesso global. ComercioTheme preservado.
+
+presentation/theme/Type.kt — REESCRITO (Etapa 5): Typography() base do sistema
+  (sem fontes embarcadas) com fontFeatureSettings = "tnum" em headlineSmall,
+  titleLarge/Medium/Small, bodyLarge/Medium (algarismos tabulares).
+
+presentation/ui/common/Formatters.kt — formatCurrency (NumberFormat com
+  Locale.forLanguageTag("pt-BR") — garante "R$ 0,00" em qualquer aparelho) e
+  formatDateTime (dd/MM/yyyy HH:mm, Locale.getDefault()). NÃO duplicar em
+  outros arquivos (CurrencyFormatter.kt NÃO existe e não deve ser criado).
+
+presentation/ui/common/MonthPeriod.kt — NOVO (Etapa 6): enum JAN..DEZ + GERAL;
+  fun bounds(referenceMillis): Pair<Long, Long>? — mês do ano de referenceMillis
+  via java.util.Calendar (MONTH = ordinal, dia 1, hora zerada), intervalo
+  half-open [início do mês, início do mês seguinte); GERAL retorna null.
+
+presentation/ui/features/dashboard/PeriodTabRow.kt — NOVO (Etapa 6):
+  PeriodTabRow(periods, selectedIndex, onPeriodSelected) — ScrollableTabRow com
+  indicator = {} e divider = {} (linha/divisor padrão removidos); cada aba é uma
+  Surface pílula RoundedCornerShape(50): selecionada = primary + onPrimary,
+  inativa = transparente + onSurfaceVariant; animateColorAsState + tween(200);
+  labels "Jan".."Dez" e "Tudo" (GERAL). SEM contato com ViewModel.
+
+presentation/ui/features/dashboard/DashboardData.kt — REESCRITO (Etapa 7):
+  DashboardSlice(categoryKey, value, fraction) e DashboardData(income, expense,
+  net, slices).
+
+presentation/ui/features/dashboard/DashboardViewModel.kt — REESCRITO (Etapa 7):
+  selectedPeriod: StateFlow<MonthPeriod> (default = mês corrente via
+  MonthPeriod.entries[Calendar.MONTH]); flatMapLatest -> combine(
+  observeTotalsFor, observeExpensesByCategory) -> DashboardData; GERAL usa
+  observeTotals(0L, Long.MAX_VALUE); mês usa observeSummaryMonth(bounds);
+  buildSlices: fraction = total/soma com RoundingMode.HALF_UP (vazio se total 0);
+  stateIn(WhileSubscribed(5_000), Loading); Factory preservada.
+
+presentation/ui/features/dashboard/SummaryCards.kt — NOVO (Etapa 7): Row com 2
+  Cards (weight(1f), spacedBy 16dp): "Ganhos" (indicador verde IncomeText) e
+  "Gastos" (vermelho ExpenseText), valores formatCurrency em negrito.
+  (weight é member de RowScope — NÃO importar.)
+
+presentation/ui/features/dashboard/DonutChart.kt — NOVO (Etapa 7): donut 100%
+  Canvas (drawArc + Stroke, sem libs); fatias (cor, fração) com último arco
+  fechando 360°; estado vazio desenha halo (surfaceVariant); centro exibe o
+  saldo líquido (net) com formatCurrency. Cores das fatias vêm de DonutColors
+  em DashboardScreen.kt — paleta SEM roxo (corrigido na auditoria).
+
+presentation/ui/features/dashboard/DashboardScreen.kt — REESCRITO (Etapa 7):
+  DashboardScreen(uiState, selectedIndex, onPeriodSelected); Column + scroll;
+  título "Resumo financeiro" + PeriodTabRow(MonthPeriod.values()) +
+  SummaryCards + DonutChart + CategoryLegend (FlowRow de chips com cor
+  alpha 0.16). DonutColors: paleta de fatias (verde, azul-céu, âmbar, azul,
+  teal, laranja, cinza-ardósia).
+
+presentation/ui/features/dashboard/DashboardRoute.kt — adaptado: coleta
+  uiState + selectedPeriod, repassa selectedIndex = ordinal e
+  onPeriodSelected = viewModel::selectPeriod; Snackbar em erro (padrão).
+
+presentation/ui/features/history/HistoryViewModel.kt — SIMPLIFICADO (Etapa 8):
+  somente repository.observeAll() + map/catch/stateIn (extrato completo, sem
+  filtros de período). Factory preservada.
+
+presentation/ui/features/history/HistoryScreen.kt — REESCRITO (Etapa 8):
+  estado local da busca (remember/mutableStateOf) hoisted; filtra por categoria
+  OU descrição (trim + ignoreCase); agrupa por dateKey (yyyy-MM-dd); empty
+  states distintos ("Nenhum lançamento cadastrado" vs "Nenhum lançamento
+  encontrado"); renderiza SearchBarUI + TransactionListUI.
+
+presentation/ui/features/history/SearchBarUI.kt — NOVO (Etapa 8):
+  OutlinedTextField com ícone de busca (leading) e limpar (trailing, só com
+  texto), singleLine, state hoisted.
+
+presentation/ui/features/history/TransactionListUI.kt — NOVO (Etapa 8):
+  LazyColumn + stickyHeader (MÉTODO MEMBRO de LazyListScope — sem import;
+  ver §5) por grupo de data com Surface (tonalElevation) que acompanha a
+  rolagem; TransactionItem: ícone circular (Surface CircleShape) — seta p/
+  cima verde (receita) / baixo vermelho (despesa), com mapa de categorias
+  conhecidas ("contas" -> Home, "venda" -> ShoppingCart) e fallback por tipo;
+  meio = categoria + descrição (1 linha, ellipsis); direita = sinal explícito
+  "+ R$ 50,00" / "- R$ 20,00" (IncomeText/ExpenseText); friendlyDate via
+  Calendar: "Hoje"/"Ontem"/dd/MM (Locale pt-BR).
+
+app/src/test/.../CsvExportServiceTest.kt — 10 testes de sanitização/formação.
+app/src/test/.../AddTransactionViewModelTest.kt — 6 testes (happy path, 4
+  bordas de validação, double-submit). TOTAL: 16 testes.
+
+--------------------------------------------------------------------------------
+5. DECISÕES DE ENGENHARIA (histórico — não reverter sem motivo forte)
+--------------------------------------------------------------------------------
+- Keystore direto (KeyGenerator + KeyStore) em vez de
+  EncryptedSharedPreferences/MasterKey — escolha explícita do usuário após a
+  deprecação oficial do security-crypto (jul/2025).
+- AGP 8.13.2 em vez de AGP 9.x — o usuário exige o plugin
+  org.jetbrains.kotlin.android, que o AGP 9 rejeita (built-in Kotlin).
+- KSP 2.3.9 exige AGP >= 8.10.0; Kotlin 2.3.21 suporta AGP até 9.0.0 —
+  a combinação 8.13.2 + 2.3.21 + 2.3.9 é a única totalmente verificada.
+- SQLCipher: usar SEMPRE o artefato sqlcipher-android (classe
+  SupportOpenHelperFactory). O SupportFactory pertence à lib antiga EOL.
+- SQLCipher 4.x NÃO carrega a lib nativa sozinho: System.loadLibrary(
+  "sqlcipher") é obrigatório antes de qualquer classe SQLCipher (registrado
+  em AppDatabase.build; confirmado nos issues oficiais do Zetetic).
+- TransactionDao como abstract class: @Transaction em default method de
+  interface Kotlin depende de -Xjvm-default (não configurado).
+- Sem dependência explícita de kotlinx-coroutines: room-ktx traz o core
+  transitivamente. lifecycle-viewmodel-ktx (2.10.0) para viewModelScope.
+- Datas/horas SEMPRE com java.util.Calendar (minSdk 24, sem desugaring —
+  java.time só com desugaring configurado, decisão de não configurar).
+- ViewModels instanciados por viewModelFactory + initializer + APPLICATION_KEY
+  + RepositoryProvider (DI manual; sem Hilt/Koin).
+- Formatação de moeda: ÚNICO dono é Formatters.kt (formatCurrency, pt-BR
+  fixo). NUNCA criar CurrencyFormatter.kt ou formatar em outra camada.
+- Cores: texto SEMPRE com IncomeText/ExpenseText (AA); Income/Expense
+  brilhantes só como indicador/ícone; paleta SEM roxo (DonutColors inclusive).
+- Ícones de categoria no extrato: categoria é texto livre — ícone por TIPO
+  (setas) com mapa opcional de categorias conhecidas e fallback.
+
+ETAPA 2 — AUDITORIA (2026-08-19):
+- ERRO 1 (corrigido em AddTransactionViewModel.submit): runCatching (stdlib)
+  engolia CancellationException. Trocado por try/catch que relança
+  CancellationException e mapeia apenas Exception para SaveError(message,
+  cause). Se usar runCatching, importar kotlinx.coroutines.runCatching.
+- ERRO 2 (corrigido): _uiState = Saving era setado DENTRO do launch — agora
+  ANTES (guarda anti duplo-clique síncrona). Regra: estado de guarda ANTES de
+  disparar coroutine.
+
+ETAPA 3 — AUDITORIA (2026-08-19):
+- ERRO 1 (corrigido — crítico): navigation-compose NÃO estava no catalog —
+  adicionado 2.9.8 (estável; 2.10 é alpha e fica FORA).
+- ERRO 2 (corrigido): TransactionListItem importava
+  androidx.compose.foundation.layout.weight — NÃO existe (weight é member de
+  RowScope/ColumnScope, sem import).
+- COMPILE SDK 37 (2026-08-19): 10 issues de AAR metadata exigiam compileSdk
+  >= 36/37. DECISÃO: compileSdk 37, targetSdk 35. AGP 8.13.2 avisa que é
+  testado até 36.1 (linha 8.x termina no 8.13) — suprimido via
+  android.suppressUnsupportedCompileSdk=37.0.
+
+ETAPA 4 — AUDITORIA (2026-08-19):
+- ERRO 1 (corrigido — crítico): IA alterou agp para "9.1.1" (alucinação).
+  REVERTIDO para 8.13.2.
+- LIFECYCLE 2.10.0: 2.11.0 exige AGP 9.1+ (verificado no aar-metadata do AAR
+  real no Google Maven). Rebaixado de 2.11.0 -> 2.10.0. REGRA: conferir o
+  aar-metadata.properties (minAndroidGradlePluginVersion/minCompileSdk) ANTES
+  de fixar versão de lib androidx.
+- ERRO 2 (corrigido — testes): AddTransactionViewModelTest importava
+  io.mockk.any e io.mockk.capture — NÃO existem (any()/capture() são members
+  do MockKMatcherScope, válidos dentro de coEvery/coVerify SEM import).
+
+ETAPA 5 — AUDITORIA (2026-08-19):
+- Design system reescrito (Color/Type/Theme) mantendo ComercioTheme e os
+  usos de cores atualizados no mesmo passo. Verificado: paleta sem roxo,
+  IncomeText/ExpenseText com contraste AA (~7:1 e ~6,6:1), tnum em 6 estilos.
+- DESCOBERTA: o wrapper do Gradle SEMPRE foi 9.3.1 (o README/FUNDACAO antiga
+  diziam 8.14.3 — documento errado, não o código). Corrigido.
+
+ETAPA 6 — AUDITORIA (2026-08-19):
+- NOVO tipo MonthPeriod (JAN..DEZ + GERAL) — NÃO sobrescrever o conceito de
+  TimePeriod (removido na Etapa 8 por falta de uso, após grep confirmar).
+- Indicador pílula: ScrollableTabRow NÃO tem pill por padrão — customizado
+  com Surface + RoundedCornerShape(50) + indicator = {} + divider = {}.
+
+ETAPA 7 — AUDITORIA (2026-08-19):
+- Nova query expensesByCategory + CategoryTotal + observeExpensesByCategory
+  no padrão reativo do projeto. Formatters pt-BR via Locale.forLanguageTag
+  (evitado o construtor deprecado Locale("pt","BR")).
+- CORRIGIDO NA AUDITORIA: DonutColors da IA tinha roxo (#8B5CF6) e rosa
+  (#D946EF) — substituídos por azul #2563EB e cinza-ardósia #64748B
+  (identidade sem roxo).
+
+ETAPA 8 — AUDITORIA (2026-08-20):
+- Extrato completo: HistoryViewModel simplificado p/ observeAll() (sem
+  filtros de período); busca em memória; agrupamento por data.
+- CORRIGIDO NA AUDITORIA: import androidx.compose.foundation.lazy.stickyHeader
+  NÃO existe na foundation 1.11.3 — stickyHeader virou MÉTODO MEMBRO de
+  LazyListScope (verificado via javap no AAR real no cache do Gradle).
+  Nenhum import necessário.
+- TimePeriod.kt e TransactionListItem.kt removidos (código morto, confirmado
+  por grep antes de deletar).
+
+--------------------------------------------------------------------------------
+6. O QUE AINDA NÃO EXISTE (próximas etapas — não duplicar o que já foi feito)
+--------------------------------------------------------------------------------
+- UI de exportação (botão na tela chamando CsvExportService via Coroutine).
+- Dark theme (ComercioTheme é apenas light).
+- Nenhuma entidade além de TransactionEntity (produtos, vendas etc.).
+- Testes instrumentados rodando (dependências de teste já configuradas).
+- Editor de lançamento (editar/excluir transação existente).
+- Página "Geral" do dashboard: o período GERAL já funciona no ViewModel.
+
+--------------------------------------------------------------------------------
+7. CRITÉRIOS DE ACEITE / COMO VERIFICAR
+--------------------------------------------------------------------------------
+1. Android Studio: File -> Sync Project with Gradle Files (sem erros).
+2. ./gradlew :app:assembleDebug (gera APK).
+3. ./gradlew :app:testDebugUnitTest — TODOS OS 16 TESTES VERDES.
+4. Teste de ponta a ponta: rodar no device/emulador; navegar pelas 3 abas;
+   adicionar 1 INCOME e 1 EXPENSE; conferir Dashboard (abas Jan..Dez/Tudo,
+   cards Ganhos/Gastos, donut de despesas por categoria com saldo no centro),
+   Snackbar de sucesso, extrato com busca (categoria/descrição), agrupamento
+   por data com cabeçalhos fixos (Hoje/Ontem/dd-MM) e sinais + R$ / - R$.
+5. KeyManager: chamar getOrCreateDatabasePassphrase(context) duas vezes deve
+   retornar o MESMO ByteArray; apagar dados do app deve gerar nova passphrase.
+6. Double-submit em AddTransactionViewModel não duplica transação (testado).
+
+--------------------------------------------------------------------------------
+8. REGRAS PARA NOVOS ARQUIVOS DE CÓDIGO
+--------------------------------------------------------------------------------
+- Seguir a árvore da seção 3 (packages já definidos).
+- Atualizar libs.versions.toml (e só então usar libs.xxx) ao adicionar
+  dependência; verificar compatibilidade com a stack da seção 2 antes;
+  conferir aar-metadata.properties para libs androidx.
+- Nenhuma API deprecada; nenhum segredo em logs ou código; Context nunca em
+  campo estático.
+- Manter arquivos < ~150 linhas; sem comentários; sem código especulativo.
+- Criptografia: TODA operação de chave passa pelo KeyManager.
+- Coroutines: nunca engolir CancellationException; estado de guarda ANTES de
+  disparar coroutine; relatórios reativos SEMPRE via wrapper flatMapLatest.
+- Compose: stickyHeader/item/weight são MEMBERS de escopo (LazyListScope,
+  RowScope) — não importar; padrão Route (ViewModel) -> Screen (pura, State
+  Hoisting); cor de texto com variantes *Text do tema; sem roxo.
+- Ao remover arquivos: grep antes e depois; ao renomear símbolos exportados
+  (ex.: ComercioTheme), atualizar TODOS os usos no mesmo passo.
+- Depois de alterar: rode ./gradlew :app:assembleDebug (e testDebugUnitTest
+  se tocou em lógica). Se o transcript/display parecer truncado, confira o
+  estado REAL no disco antes de continuar.
