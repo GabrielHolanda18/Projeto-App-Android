@@ -1,4 +1,4 @@
-# Comercio — Controle Financeiro para Pequenos Comércios
+# Finanças — Controle Financeiro para Pequenos Comércios
 
 Aplicativo **100% offline** para registrar entradas e saídas de dinheiro de forma simples, com todo o histórico guardado com criptografia no próprio celular — nada vai para a internet.
 
