@@ -688,6 +688,14 @@ ETAPA 18 — AUDITORIA (2026-08-20):
   #16A34A (verde do app).
 - Manifest: adicionados android:icon="@mipmap/ic_launcher" e
   android:roundIcon="@mipmap/ic_launcher_round". Build OK + 19 testes.
+- (Etapa 18b) Ícone redesenhado a pedido do usuário: fundo NEUTRO branco
+  (#FFFFFF) e barras VERDE #16A34A / VERMELHO #DC2626 / VERDE (Entrada,
+  Saída, Entrada — paleta do app). Atualizados: ic_launcher_background.xml
+  (fundo sólido branco), ic_launcher_foreground.xml (barras coloridas).
+  Legados REGENERADOS via script PowerShell + System.Drawing (PNG nas 5
+  densidades + ic_launcher-playstore.png 512px) — os .webp gerados pelo
+  wizard foram deletados (mostrariam o desenho antigo em API 24/25).
+  Build OK + 19 testes verdes.
 
 --------------------------------------------------------------------------------
 6. O QUE AINDA NÃO EXISTE (próximas etapas — não duplicar o que já foi feito)
