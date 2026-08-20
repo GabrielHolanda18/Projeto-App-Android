@@ -13,6 +13,10 @@
 --------------------------------------------------------------------------------
 1. DIRETIVAS RÍGIDAS DO PROJETO
 --------------------------------------------------------------------------------
+1. Pense antes de programar: Não faça suposições ocultas. Se houver ambiguidade no pedido, pare e peça esclarecimentos.
+2. Simplicidade Primeiro: Escreva o menor código possível que resolva o problema. Evite abstrações desnecessárias, códigos especulativos ou engenharia excessiva.
+3. Mudanças Cirúrgicas: Altere apenas o arquivo/linhas necessários para a tarefa. Não "melhore" códigos adjacentes, formatações ou comentários ortogonais ao pedido.
+4. Execução Orientada a Objetivos: Crie critérios de sucesso claros e loops de verificação/testes antes de entregar o código.
 - Kotlin nativo (sem Java novo, sem Flutter/React Native).
 - Jetpack Compose para UI (Material 3).
 - Room Database com criptografia em repouso via SQLCipher.
@@ -254,6 +258,9 @@ presentation/ui/features/dashboard/PeriodTabRow.kt — NOVO (Etapa 6):
   Surface pílula RoundedCornerShape(50): selecionada = primary + onPrimary,
   inativa = transparente + onSurfaceVariant; animateColorAsState + tween(200);
   labels "Jan".."Dez" e "Tudo" (GERAL). SEM contato com ViewModel.
+  (Etapa 9): Tab com altura total 48dp (touch target M3); pílula interna
+  height(36.dp) + padding(vertical = 6.dp) e padding horizontal 16dp;
+  espaço entre abas 4dp (padding no Tab); edgePadding 8dp.
 
 presentation/ui/features/dashboard/DashboardData.kt — REESCRITO (Etapa 7):
   DashboardSlice(categoryKey, value, fraction) e DashboardData(income, expense,
@@ -278,12 +285,19 @@ presentation/ui/features/dashboard/DonutChart.kt — NOVO (Etapa 7): donut 100%
   saldo líquido (net) com formatCurrency. Cores das fatias vêm de DonutColors
   em DashboardScreen.kt — paleta SEM roxo (corrigido na auditoria).
 
-presentation/ui/features/dashboard/DashboardScreen.kt — REESCRITO (Etapa 7):
+presentation/ui/features/dashboard/DashboardScreen.kt — REESCRITO (Etapa 7),
+  ajustado (Etapa 9):
   DashboardScreen(uiState, selectedIndex, onPeriodSelected); Column + scroll;
-  título "Resumo financeiro" + PeriodTabRow(MonthPeriod.values()) +
-  SummaryCards + DonutChart + CategoryLegend (FlowRow de chips com cor
-  alpha 0.16). DonutColors: paleta de fatias (verde, azul-céu, âmbar, azul,
-  teal, laranja, cinza-ardósia).
+  título "Fluxo de Caixa" (era "Resumo financeiro") + PeriodTabRow(
+  MonthPeriod.values()) + SummaryCards + DonutChart + CategoryLegend (FlowRow
+  de chips com cor alpha 0.16). DonutColors: paleta de fatias (verde,
+  azul-céu, âmbar, azul, teal, laranja, cinza-ardósia).
+  (Etapa 9) Donut = GANHOS vs DESPESAS: reachSlices(income, expense) monta 2
+  arcos — Income (#16A34A) fração income/(income+expense) e Expense (#DC2626)
+  fração expense/(income+expense), divisão com 4 casas HALF_UP; se total==0
+  passa lista vazia (DonutChart desenha halo); o centro continua mostrando o
+  LUCRO (net). CategoryLegend (despesas por categoria) mantida abaixo — o
+  donut não usa mais DonutColors (só a legenda usa).
 
 presentation/ui/features/dashboard/DashboardRoute.kt — adaptado: coleta
   uiState + selectedPeriod, repassa selectedIndex = ordinal e
@@ -408,6 +422,14 @@ ETAPA 8 — AUDITORIA (2026-08-20):
   Nenhum import necessário.
 - TimePeriod.kt e TransactionListItem.kt removidos (código morto, confirmado
   por grep antes de deletar).
+
+ETAPA 9 — AUDITORIA (2026-08-20):
+- IA aplicou o prompt ETAPA 9 (CORRIGIDA) com fidelidade: título "Fluxo de
+  Caixa", donut Ganhos vs Despesas via reachSlices (Income/Expense do tema,
+  sem cores novas), pílulas 36dp + padding 6dp em Tab de 48dp. Verificado no
+  disco: sem roxo; DonutChart.kt intocado (filtra fração zero — com income=0
+  desenha só o arco vermelho de 360°); CategoryLegend mantida. Build OK e
+  16 testes verdes. DonutColors agora é usado SOMENTE pela legenda.
 
 --------------------------------------------------------------------------------
 6. O QUE AINDA NÃO EXISTE (próximas etapas — não duplicar o que já foi feito)
