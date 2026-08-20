@@ -206,8 +206,10 @@ data/local/database/dao/TransactionReportDao.kt — agregações SQL puras:
   sumByDay(%Y-%m-%d)/sumByWeek(%G-%V — semana ISO)/sumByMonth(%Y-%m)/
   sumByYear(%Y) — todas (startInclusive, endExclusive) retornando
   List<PeriodSummary>; totalsBetween -> PeriodTotals; netBalance -> BigDecimal;
-  expensesByCategory(start, end) -> List<CategoryTotal> (GROUP BY category,
-  WHERE type='EXPENSE', ORDER BY SUM(CAST(amount AS REAL)) DESC — NÃO ordenar
+  expensesByCategory(start, end) -> List<CategoryTotal> (GROUP BY category
+  COLLATE NOCASE — agrupa "Mercado" e "mercado" como a MESMA categoria,
+  mantendo a grafia do primeiro registro visto (Etapa 17); WHERE
+  type='EXPENSE', ORDER BY SUM(CAST(amount AS REAL)) DESC — NÃO ordenar
   pelo alias total: é TEXTO do printf e a ordenação lexicográfica erra
   valores com dígitos diferentes, ex. "9.00" > "88.00" — bug real corrigido
   na auditoria geral de 2026-08-20). Projeções com printf('%.2f', ...)
@@ -660,6 +662,15 @@ ETAPA 16 — AUDITORIA (2026-08-20):
   agora aparece no CENTRO DO DONUT com o rótulo "Saldo Atual" (titleSmall,
   onSurfaceVariant) acima do valor (titleLarge Bold, cor por sinal — mesma
   lógica anterior). Build OK + 19 testes verdes.
+
+ETAPA 17 — AUDITORIA (2026-08-20):
+- Pedido direto do usuário: categorias eram sensíveis a caixa ("Mercado" e
+  "mercado" viravam grupos separados no Maiores Gastos). CORRIGIDO no SQL:
+  GROUP BY category COLLATE NOCASE (collation binária era o padrão).
+  Observações: (1) o validador já faz trim da categoria (espaços extras já
+  eram unificados); (2) NOCASE só dobra ASCII — para pt-BR é suficiente,
+  pois a diferença realista é só a 1ª letra ("Café" vs "café"); a grafia
+  exibida é a do primeiro registro visto. Build OK + 19 testes verdes.
 
 --------------------------------------------------------------------------------
 6. O QUE AINDA NÃO EXISTE (próximas etapas — não duplicar o que já foi feito)

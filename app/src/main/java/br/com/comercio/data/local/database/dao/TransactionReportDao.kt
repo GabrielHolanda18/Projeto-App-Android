@@ -94,7 +94,7 @@ interface TransactionReportDao {
                printf('%.2f', COALESCE(SUM(CAST(amount AS REAL)), 0)) AS total
         FROM transactions
         WHERE type = 'EXPENSE' AND timestamp >= :startInclusive AND timestamp < :endExclusive
-        GROUP BY category
+        GROUP BY category COLLATE NOCASE
         ORDER BY SUM(CAST(amount AS REAL)) DESC
         """
     )
