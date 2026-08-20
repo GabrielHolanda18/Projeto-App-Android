@@ -95,7 +95,7 @@ interface TransactionReportDao {
         FROM transactions
         WHERE type = 'EXPENSE' AND timestamp >= :startInclusive AND timestamp < :endExclusive
         GROUP BY category
-        ORDER BY total DESC
+        ORDER BY SUM(CAST(amount AS REAL)) DESC
         """
     )
     suspend fun expensesByCategory(startInclusive: Long, endExclusive: Long): List<CategoryTotal>

@@ -206,7 +206,10 @@ data/local/database/dao/TransactionReportDao.kt — agregações SQL puras:
   sumByYear(%Y) — todas (startInclusive, endExclusive) retornando
   List<PeriodSummary>; totalsBetween -> PeriodTotals; netBalance -> BigDecimal;
   expensesByCategory(start, end) -> List<CategoryTotal> (GROUP BY category,
-  WHERE type='EXPENSE', ORDER BY total DESC). Projeções com printf('%.2f', ...)
+  WHERE type='EXPENSE', ORDER BY SUM(CAST(amount AS REAL)) DESC — NÃO ordenar
+  pelo alias total: é TEXTO do printf e a ordenação lexicográfica erra
+  valores com dígitos diferentes, ex. "9.00" > "88.00" — bug real corrigido
+  na auditoria geral de 2026-08-20). Projeções com printf('%.2f', ...)
   e CAST AS REAL (caveat de ponto flutuante ~1e-12 — aceito).
 
 data/local/database/dao/CategoryTotal.kt — data class (categoryKey, total).
@@ -516,6 +519,24 @@ ETAPA 10 — AUDITORIA (2026-08-20):
 - Build OK + 19 testes verdes (16 + 3 do EstablishmentViewModelTest).
 - Nome na top bar: relido via remember(currentDestination?.route) — volta de
   ESTABLISHMENT muda a chave e re-lê o nome salvo (sem estado global).
+
+AUDITORIA GERAL (2026-08-20):
+- BUG CORRIGIDO: expensesByCategory ordenava pelo alias total (texto do
+  printf) — "9.00" > "88.00" na ordenação lexicográfica, então a legenda
+  podia mostrar R$ 9 antes de R$ 88. Agora ORDER BY SUM(CAST(amount AS
+  REAL)) DESC (valor numérico). Impacto: cosmético (ordem da legenda).
+- Verificado e OK: 19 testes verdes (10 CSV + 6 Add + 3 Establishment);
+  todos os 36 arquivos .kt < 150 linhas (máx. 146); zero comentários,
+  TODO, roxo, java.time, logs, secrets, imports de weight/stickyHeader;
+  KeyManager (AES-256-GCM, StrongBox com fallback, IV 12B, tag 128, commit
+  fail-fast) e export CSV (CWE-1236) íntegros; wrapper 9.3.1 real; catalog
+  sem libs órfãs; git limpo (master == origin/master).
+- OBSERVAÇÃO (sem ação): ~13 métodos de repositório/DAO não usados pela UI
+  (observeByType, observeBetween, observeSummaryDay/Week/Year,
+  observeNetBalance, insertAll, getById, deleteById, update, delete, count,
+  exists, sumByDay/Week/Year, netBalance, isSurplus). Alguns são previstos
+  para o editor de lançamento (futuro); os demais são especulativos. Decisão
+  de remoção fica a critério do usuário — se remover, atualizar este mapa.
 
 --------------------------------------------------------------------------------
 6. O QUE AINDA NÃO EXISTE (próximas etapas — não duplicar o que já foi feito)
