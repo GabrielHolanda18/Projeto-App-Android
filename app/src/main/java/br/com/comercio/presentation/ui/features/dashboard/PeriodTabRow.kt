@@ -69,8 +69,8 @@ private fun PillTab(isSelected: Boolean, label: String) {
         contentColor = content,
         shape = RoundedCornerShape(50),
         modifier = Modifier
-            .height(32.dp)
-            .padding(vertical = 8.dp)
+            .height(36.dp)
+            .padding(vertical = 6.dp)
     ) {
         Box(
             contentAlignment = Alignment.Center,

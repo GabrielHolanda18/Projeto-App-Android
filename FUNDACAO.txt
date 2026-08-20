@@ -89,6 +89,8 @@
   │   │   │       └── TransactionReportDao.kt       * (+ expensesByCategory)
   │   │   └── security/
   │   │       └── KeyManager.kt                     *
+  │   │   └── preferences/
+  │   │       └── EstablishmentNameStore.kt         * (NOVO Etapa 10: SharedPreferences)
   │   ├── model/                                    (entidades Room)
   │   │   ├── TransactionEntity.kt                  *
   │   │   └── TransactionType.kt                    *
@@ -99,10 +101,12 @@
   │   │   ├── CsvFormatter.kt                       *
   │   │   └── CsvSanitizer.kt                       *
   │   └── repository/
-  │       ├── RepositoryProvider.kt                 * (DI manual)
+  │       ├── RepositoryProvider.kt                 * (DI manual; + provideEstablishmentRepository)
+  │       ├── EstablishmentRepositoryImpl.kt        * (NOVO Etapa 10)
   │       └── TransactionRepositoryImpl.kt          * (+ observeExpensesByCategory)
   ├── domain/
   │   └── repository/
+  │       ├── EstablishmentRepository.kt            * (NOVO Etapa 10: interface)
   │       └── TransactionRepository.kt              * (interface)
   └── presentation/
       ├── ComercioApp.kt                            * (Scaffold + NavHost)
@@ -110,9 +114,9 @@
       │   ├── Color.kt                              * (REESCRITO na Etapa 5)
       │   ├── Theme.kt                              * (+ LocalSemanticColors)
       │   └── Type.kt                               * (tnum)
-      ├── navigation/
-      │   └── Destination.kt                        *
-      └── ui/
+├── navigation/
+  │       └── Destination.kt                        * (+ ESTABLISHMENT com showInBottomBar=false)
+  └── ui/
           ├── common/
           │   ├── Formatters.kt                     * (locale pt-BR fixo)
           │   ├── MonthPeriod.kt                    * (NOVO na Etapa 6)
@@ -141,6 +145,11 @@
                   ├── HistoryViewModel.kt           * (SIMPLIFICADO)
                   ├── SearchBarUI.kt                * (NOVO na Etapa 8)
                   └── TransactionListUI.kt          * (NOVO na Etapa 8)
+              └── establishment/                    (NOVO na Etapa 10)
+                  ├── EstablishmentRoute.kt          *
+                  ├── EstablishmentScreen.kt         *
+                  ├── EstablishmentUiState.kt        *
+                  └── EstablishmentViewModel.kt      *
 
   REMOVIDOS (não recriar): presentation/ui/common/TimePeriod.kt,
   presentation/ui/features/history/TransactionListItem.kt,
@@ -158,7 +167,8 @@
           ├── main/AndroidManifest.xml, res/values/strings.xml
           └── test/java/br/com/comercio/
               ├── data/export/CsvExportServiceTest.kt              *
-              └── presentation/ui/features/add/AddTransactionViewModelTest.kt *
+              ├── presentation/ui/features/add/AddTransactionViewModelTest.kt *
+              └── presentation/ui/features/establishment/EstablishmentViewModelTest.kt *
 
 --------------------------------------------------------------------------------
 4. MAPA DOS ARQUIVOS EXISTENTES (o que cada um faz — leia antes de alterar)
@@ -217,6 +227,24 @@ data/repository/TransactionRepositoryImpl.kt — relatórios reativos: NUNCA
   consulta one-shot direto — usar SEMPRE o wrapper
   observeAll().flatMapLatest { flow { emit(querySuspensa) } }
   (reativo sem feedback loop; @OptIn(ExperimentalCoroutinesApi)).
+
+data/local/preferences/EstablishmentNameStore.kt — NOVO (Etapa 10): object
+  sem estado, métodos recebem Context por parâmetro (padrão KeyManager —
+  nunca segurar Context estático). SharedPreferences
+  "br.com.comercio.preferences", chave "establishment_name". read(context):
+  String? (null se nunca salvo). write(context, name): require isNotBlank e
+  length <= 40 (fail-fast IllegalArgumentException), salva trim() com
+  commit() síncrono; se commit falhar -> error() IllegalStateException.
+
+domain/repository/EstablishmentRepository.kt — interface (Etapa 10):
+  read(): String? e save(name): Result<Unit>.
+
+data/repository/EstablishmentRepositoryImpl.kt — (Etapa 10): recebe Context
+  no construtor e guarda applicationContext; delega ao EstablishmentNameStore;
+  save converte exceções do store em Result.failure (não vaza throw).
+
+data/repository/RepositoryProvider.kt — DI manual; += provideEstablishmentRepository(
+  context) -> EstablishmentRepositoryImpl(context.applicationContext).
 
 data/export/ — CsvSanitizer (CWE-1236: prefixa ' em = + - @; aspas em vírgula/
   aspas/espaços; aspas duplicadas), CsvFormatter (header + linha por entidade,
@@ -329,7 +357,48 @@ presentation/ui/features/history/TransactionListUI.kt — NOVO (Etapa 8):
 
 app/src/test/.../CsvExportServiceTest.kt — 10 testes de sanitização/formação.
 app/src/test/.../AddTransactionViewModelTest.kt — 6 testes (happy path, 4
-  bordas de validação, double-submit). TOTAL: 16 testes.
+  bordas de validação, double-submit).
+app/src/test/.../establishment/EstablishmentViewModelTest.kt — 3 testes
+  (prefill, save trims + emite saved, blank rejeitado). TOTAL: 19 testes.
+
+presentation/navigation/Destination.kt — enum com 4 destinos; AGORA tem flag
+  showInBottomBar: as 3 abas (DASHBOARD/ADD/HISTORY) true, ESTABLISHMENT
+  false (NÃO pode virar 4ª aba — o NavigationBar filtra por essa flag).
+  Const top-level ESTABLISHMENT_ROUTE = "establishment" (mesmo arquivo).
+
+presentation/ComercioApp.kt — shell: NavigationBar filtra
+  Destination.entries por showInBottomBar; topBar por rota:
+  DASHBOARD -> título = nome do estabelecimento salvo (fallback "Fluxo de
+  Caixa") + action IconButton (Icons.Filled.Settings) navegando para
+  ESTABLISHMENT; ESTABLISHMENT -> título "Meu Negócio" (labelRes) +
+  navigationIcon de voltar (Icons.AutoMirrored.Filled.ArrowBack ->
+  popBackStack); ADD/HISTORY inalteradas. O nome é relido via
+  remember(currentDestination?.route) com mutableStateOf — ao voltar de
+  ESTABLISHMENT, a chave muda e a top bar atualiza sozinha.
+
+presentation/ui/features/establishment/EstablishmentUiState.kt — data class:
+  input, isSaving, saved, error.
+
+presentation/ui/features/establishment/EstablishmentViewModel.kt —
+  (Etapa 10) input inicializado com repository.read() (prefill); onSave
+  valida isNotBlank + <= 40 (error pt-BR), guarda anti duplo-clique via
+  isSaving ANTES de salvar; save é SÍNCRONO (SharedPreferences commit) —
+  sem coroutine, Result do repositório vira Success -> saved=true ou
+  Failure -> error; onSavedHandled limpa saved. Factory preservada.
+
+presentation/ui/features/establishment/EstablishmentScreen.kt — (Etapa 10)
+  composable PURO: "Qual é o nome do seu estabelecimento?" (headlineMedium),
+  OutlinedTextField label "Nome do comércio" singleLine ImeAction.Done com
+  isError + supportingText do erro; Spacer(weight 1f) empurra o Button
+  "Salvar" (fillMaxWidth, height 50.dp, enabled = input.isNotBlank() &&
+  !isSaving) para o rodapé. Padding 24.dp. SEM Scaffold interno.
+
+presentation/ui/features/establishment/EstablishmentRoute.kt — (Etapa 10)
+  padrão do AddTransactionRoute: recebe snackbarHostState + onNavigateBack;
+  LaunchedEffect(uiState): erro -> Snackbar; saved -> Snackbar "Nome salvo"
+  + onSavedHandled() + onNavigateBack(). ATENÇÃO: guardar uiState.error em
+  val local (smart cast não funciona em property delegada — erro real que
+  quebrou o build).
 
 --------------------------------------------------------------------------------
 5. DECISÕES DE ENGENHARIA (histórico — não reverter sem motivo forte)
@@ -431,6 +500,23 @@ ETAPA 9 — AUDITORIA (2026-08-20):
   desenha só o arco vermelho de 360°); CategoryLegend mantida. Build OK e
   16 testes verdes. DonutColors agora é usado SOMENTE pela legenda.
 
+ETAPA 10 — AUDITORIA (2026-08-20):
+- A IA entregou APENAS a camada de dados (EstablishmentNameStore, interface,
+  Impl, provider) — o transcript FORJOU os writes da UI (ViewModel/Screen/
+  Route), de Destination, ComercioApp e do teste; nada disso existia no disco.
+  Completei manualmente seguindo os padrões do AddTransaction.
+- ERRO 1 (meu, corrigido): smart cast em uiState.error falhou porque `error`
+  é property delegada (collectAsStateWithLifecycle) — guardar em val local
+  antes do when (ver §4 Route).
+- ARMADILHA DO ENUM: NavigationBar itera TODOS os Destination.entries — se
+  ESTABLISHMENT entrasse no enum sem flag, viraria 4ª aba. Solução: flag
+  showInBottomBar no enum + filter no ComercioApp.
+- save é SÍNCRONO (commit() de SharedPreferences) — VM sem coroutine, sem
+  Mutex; guarda anti duplo-clique via isSaving.
+- Build OK + 19 testes verdes (16 + 3 do EstablishmentViewModelTest).
+- Nome na top bar: relido via remember(currentDestination?.route) — volta de
+  ESTABLISHMENT muda a chave e re-lê o nome salvo (sem estado global).
+
 --------------------------------------------------------------------------------
 6. O QUE AINDA NÃO EXISTE (próximas etapas — não duplicar o que já foi feito)
 --------------------------------------------------------------------------------
@@ -446,15 +532,21 @@ ETAPA 9 — AUDITORIA (2026-08-20):
 --------------------------------------------------------------------------------
 1. Android Studio: File -> Sync Project with Gradle Files (sem erros).
 2. ./gradlew :app:assembleDebug (gera APK).
-3. ./gradlew :app:testDebugUnitTest — TODOS OS 16 TESTES VERDES.
+3. ./gradlew :app:testDebugUnitTest — TODOS OS 19 TESTES VERDES (10 CSV +
+   6 AddTransaction + 3 Establishment).
 4. Teste de ponta a ponta: rodar no device/emulador; navegar pelas 3 abas;
    adicionar 1 INCOME e 1 EXPENSE; conferir Dashboard (abas Jan..Dez/Tudo,
-   cards Ganhos/Gastos, donut de despesas por categoria com saldo no centro),
+   cards Ganhos/Gastos, donut Ganhos vs Despesas com o lucro no centro),
    Snackbar de sucesso, extrato com busca (categoria/descrição), agrupamento
    por data com cabeçalhos fixos (Hoje/Ontem/dd-MM) e sinais + R$ / - R$.
+   Nome do estabelecimento: engrenagem na top bar do Dashboard -> digitar
+   nome -> Salvar -> Snackbar "Nome salvo" e volta; a top bar do Dashboard
+   passa a exibir o nome; matar e reabrir o app mantém o nome salvo.
 5. KeyManager: chamar getOrCreateDatabasePassphrase(context) duas vezes deve
    retornar o MESMO ByteArray; apagar dados do app deve gerar nova passphrase.
 6. Double-submit em AddTransactionViewModel não duplica transação (testado).
+7. Nome do estabelecimento com só espaços: botão Salvar desabilitado (o
+   supportingText do campo só aparece após tentar salvar um nome inválido).
 
 --------------------------------------------------------------------------------
 8. REGRAS PARA NOVOS ARQUIVOS DE CÓDIGO

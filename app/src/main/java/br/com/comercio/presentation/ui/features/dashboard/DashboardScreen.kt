@@ -19,7 +19,11 @@ import androidx.compose.ui.unit.dp
 import br.com.comercio.presentation.ui.common.ErrorView
 import br.com.comercio.presentation.ui.common.LoadingView
 import br.com.comercio.presentation.ui.common.MonthPeriod
+import br.com.comercio.presentation.theme.Expense
+import br.com.comercio.presentation.theme.Income
 import br.com.comercio.presentation.ui.common.UiState
+import java.math.BigDecimal
+import java.math.RoundingMode
 
 private val DonutColors = listOf(
     Color(0xFF16A34A),
@@ -62,7 +66,7 @@ private fun DashboardContent(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
-            text = "Resumo financeiro",
+            text = "Fluxo de Caixa",
             style = MaterialTheme.typography.headlineSmall
         )
         PeriodTabRow(
@@ -71,18 +75,25 @@ private fun DashboardContent(
             onPeriodSelected = onPeriodSelected
         )
         SummaryCards(income = data.income, expense = data.expense)
-        DonutChart(
-            net = data.net,
-            slices = data.slices.mapIndexed { index, slice ->
-                DonutColors[index % DonutColors.size] to slice.fraction
-            }
-        )
+        DonutChart(net = data.net, slices = reachSlices(data.income, data.expense))
         CategoryLegend(
             categories = data.slices.mapIndexed { index, slice ->
                 slice.categoryKey to DonutColors[index % DonutColors.size]
             }
         )
     }
+}
+
+private fun reachSlices(
+    income: BigDecimal,
+    expense: BigDecimal
+): List<Pair<Color, Float>> {
+    val total = income + expense
+    if (total.signum() == 0) return emptyList()
+    return listOf(
+        Income to income.divide(total, 4, RoundingMode.HALF_UP).toFloat(),
+        Expense to expense.divide(total, 4, RoundingMode.HALF_UP).toFloat()
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

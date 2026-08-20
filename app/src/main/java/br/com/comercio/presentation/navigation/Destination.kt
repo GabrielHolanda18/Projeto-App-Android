@@ -5,15 +5,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 import br.com.comercio.R
+
+const val ESTABLISHMENT_ROUTE = "establishment"
 
 enum class Destination(
     val route: String,
     @StringRes val labelRes: Int,
-    val icon: ImageVector
+    val icon: ImageVector,
+    val showInBottomBar: Boolean
 ) {
-    DASHBOARD("dashboard", R.string.nav_dashboard, Icons.Filled.Home),
-    ADD("add", R.string.nav_add, Icons.Filled.AddCircle),
-    HISTORY("history", R.string.nav_history, Icons.Filled.List)
+    DASHBOARD("dashboard", R.string.nav_dashboard, Icons.Filled.Home, true),
+    ADD("add", R.string.nav_add, Icons.Filled.AddCircle, true),
+    HISTORY("history", R.string.nav_history, Icons.Filled.List, true),
+    ESTABLISHMENT(ESTABLISHMENT_ROUTE, R.string.nav_establishment, Icons.Filled.Settings, false)
 }

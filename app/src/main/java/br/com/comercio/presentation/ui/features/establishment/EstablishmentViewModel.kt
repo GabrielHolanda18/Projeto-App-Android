@@ -1,0 +1,65 @@
+package br.com.comercio.presentation.ui.features.establishment
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import br.com.comercio.data.repository.RepositoryProvider
+import br.com.comercio.domain.repository.EstablishmentRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+class EstablishmentViewModel(
+    private val repository: EstablishmentRepository
+) : ViewModel() {
+
+    private val _uiState: MutableStateFlow<EstablishmentUiState> =
+        MutableStateFlow(EstablishmentUiState(input = repository.read().orEmpty()))
+    val uiState: StateFlow<EstablishmentUiState> = _uiState.asStateFlow()
+
+    fun onNameChange(value: String) {
+        _uiState.update { it.copy(input = value, error = null) }
+    }
+
+    fun onSave() {
+        if (_uiState.value.isSaving) return
+
+        val name = _uiState.value.input.trim()
+        if (name.isBlank() || name.length > MAX_LENGTH) {
+            _uiState.update {
+                it.copy(error = "O nome deve ter entre 1 e $MAX_LENGTH caracteres.")
+            }
+            return
+        }
+
+        _uiState.update { it.copy(isSaving = true, error = null) }
+        repository.save(name)
+            .onSuccess {
+                _uiState.update { it.copy(isSaving = false, saved = true) }
+            }
+            .onFailure { cause ->
+                _uiState.update {
+                    it.copy(isSaving = false, error = cause.message ?: "Falha ao salvar o nome.")
+                }
+            }
+    }
+
+    fun onSavedHandled() {
+        _uiState.update { it.copy(saved = false) }
+    }
+
+    companion object {
+        private const val MAX_LENGTH = 40
+
+        val Factory = viewModelFactory {
+            initializer {
+                val context = checkNotNull(this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]) {
+                    "Application não disponível"
+                }
+                EstablishmentViewModel(RepositoryProvider.provideEstablishmentRepository(context))
+            }
+        }
+    }
+}
