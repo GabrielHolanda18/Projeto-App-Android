@@ -306,9 +306,12 @@ presentation/ui/features/dashboard/DashboardViewModel.kt — REESCRITO (Etapa 7)
   buildSlices: fraction = total/soma com RoundingMode.HALF_UP (vazio se total 0);
   stateIn(WhileSubscribed(5_000), Loading); Factory preservada.
 
-presentation/ui/features/dashboard/SummaryCards.kt — NOVO (Etapa 7): Row com 2
-  Cards (weight(1f), spacedBy 16dp): "Ganhos" (indicador verde IncomeText) e
-  "Gastos" (vermelho ExpenseText), valores formatCurrency em negrito.
+presentation/ui/features/dashboard/SummaryCards.kt — NOVO (Etapa 7),
+  ajustado (Etapa 15): Row com 3 Cards (weight(1f), spacedBy 16dp):
+  "Entrada" (indicador verde IncomeText), "Saída" (vermelho ExpenseText) e
+  "Saldo Atual" (cor POR SINAL: ExpenseText se net < 0, senão IncomeText —
+  igual ao centro do donut); valores formatCurrency em negrito.
+  Assinatura: SummaryCards(income, expense, net).
   (weight é member de RowScope — NÃO importar.)
 
 presentation/ui/features/dashboard/DonutChart.kt — NOVO (Etapa 7): donut 100%
@@ -640,6 +643,14 @@ ETAPA 14 — AUDITORIA (2026-08-20):
   headlineSmall Bold à esquerda). Só 2 arquivos tocados (diff: +2/-5).
 - Verificado no disco: indentação ok; innerPadding só no NavHost;
   padding(16.dp) da Column intacto. Build OK + 19 testes verdes.
+
+ETAPA 15 — AUDITORIA (2026-08-20):
+- Pedido direto do usuário (sem prompt de IA): cards renomeados "Ganhos" ->
+  "Entrada" e "Gastos" -> "Saída"; novo 3º card "Saldo Atual" exibindo o
+  net (income - expense) com cor por sinal (ExpenseText se negativo, senão
+  IncomeText). SummaryCards agora recebe (income, expense, net); chamada em
+  DashboardScreen passa data.net. "Maiores Gastos" (lista) permanece.
+  Build OK + 19 testes verdes.
 
 --------------------------------------------------------------------------------
 6. O QUE AINDA NÃO EXISTE (próximas etapas — não duplicar o que já foi feito)
