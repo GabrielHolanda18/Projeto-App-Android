@@ -49,11 +49,6 @@ fun AddTransactionScreen(
     } else {
         null
     }
-    val descriptionError = if (errors.any { it == TransactionValidationError.EmptyDescription }) {
-        "Descrição obrigatória"
-    } else {
-        null
-    }
 
     Column(
         modifier = Modifier
@@ -92,8 +87,7 @@ fun AddTransactionScreen(
         FormTextField(
             value = formState.descriptionText,
             onValueChange = onDescriptionChanged,
-            label = "Descrição",
-            errorMessage = descriptionError,
+            label = "Descrição (opcional)",
             imeAction = ImeAction.Done,
             singleLine = false
         )

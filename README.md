@@ -110,7 +110,7 @@ app/schemas/                    # Esquema do banco (gerado automaticamente — v
 
 Os 19 testes cobrem:
 - **Sanitização CSV** (10 testes): impede que um texto digitado pelo usuário vire uma fórmula executável ao abrir no Excel (vulnerabilidade conhecida como CWE-1236) — ex.: valores começando com `=`, `+`, `-` ou `@` são neutralizados.
-- **Tela de adicionar** (6 testes): happy path (insere exatamente 1 transação), 4 bordas de validação (valor inválido, valor zero, categoria vazia, descrição vazia) e prova de que clicar duas vezes no botão salvar **não duplica** a transação.
+- **Tela de adicionar** (6 testes): happy path (insere exatamente 1 transação), 3 bordas de validação (valor inválido, valor não-positivo, categoria vazia), descrição opcional aceita em branco e prova de que clicar duas vezes no botão salvar **não duplica** a transação.
 - **Nome do estabelecimento** (3 testes): o campo começa com o nome salvo, salvar grava o nome sem espaços extras e um nome em branco é rejeitado sem chamar o repositório.
 
 ## Decisões técnicas (leia antes de mexer no código)

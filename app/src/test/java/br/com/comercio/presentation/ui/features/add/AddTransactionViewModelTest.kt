@@ -103,18 +103,21 @@ class AddTransactionViewModelTest {
     }
 
     @Test
-    fun blankDescriptionIsRejected() = runTest(dispatcher) {
+    fun blankDescriptionIsAccepted() = runTest(dispatcher) {
         val repository = mockk<TransactionRepository>()
+        coEvery { repository.insert(any()) } returns 1L
         val viewModel = AddTransactionViewModel(repository)
 
         viewModel.onAmountChanged("10")
         viewModel.onCategoryChanged("c")
         viewModel.onDescriptionChanged("")
         viewModel.submit()
+        advanceUntilIdle()
 
-        val state = viewModel.uiState.value as AddTransactionUiState.ValidationError
-        assertTrue(state.errors.contains(TransactionValidationError.EmptyDescription))
-        coVerify(exactly = 0) { repository.insert(any()) }
+        val captured = slot<TransactionEntity>()
+        coVerify(exactly = 1) { repository.insert(capture(captured)) }
+        assertTrue(viewModel.uiState.value is AddTransactionUiState.Saved)
+        assertEquals("", captured.captured.description)
     }
 
     @Test

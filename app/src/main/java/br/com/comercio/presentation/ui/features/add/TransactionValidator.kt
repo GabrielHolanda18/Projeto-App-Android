@@ -10,8 +10,6 @@ sealed interface TransactionValidationError {
     data object AmountMustBePositive : TransactionValidationError
 
     data object EmptyCategory : TransactionValidationError
-
-    data object EmptyDescription : TransactionValidationError
 }
 
 data class ValidatedTransaction(
@@ -41,10 +39,6 @@ object TransactionValidator {
 
         if (form.categoryText.isBlank()) {
             errors += TransactionValidationError.EmptyCategory
-        }
-
-        if (form.descriptionText.isBlank()) {
-            errors += TransactionValidationError.EmptyDescription
         }
 
         if (amount != null && errors.isEmpty()) {

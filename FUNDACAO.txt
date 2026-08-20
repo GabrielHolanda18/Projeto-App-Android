@@ -359,8 +359,9 @@ presentation/ui/features/history/TransactionListUI.kt — NOVO (Etapa 8):
   Calendar: "Hoje"/"Ontem"/dd/MM (Locale pt-BR).
 
 app/src/test/.../CsvExportServiceTest.kt — 10 testes de sanitização/formação.
-app/src/test/.../AddTransactionViewModelTest.kt — 6 testes (happy path, 4
-  bordas de validação, double-submit).
+app/src/test/.../AddTransactionViewModelTest.kt — 6 testes (happy path, 3
+  bordas de validação — valor inválido, valor não-positivo, categoria vazia —
+  descrição OPCIONAL aceita em branco, double-submit).
 app/src/test/.../establishment/EstablishmentViewModelTest.kt — 3 testes
   (prefill, save trims + emite saved, blank rejeitado). TOTAL: 19 testes.
 
@@ -537,6 +538,11 @@ AUDITORIA GERAL (2026-08-20):
   exists, sumByDay/Week/Year, netBalance, isSurplus). Alguns são previstos
   para o editor de lançamento (futuro); os demais são especulativos. Decisão
   de remoção fica a critério do usuário — se remover, atualizar este mapa.
+- DECISÃO (2026-08-20): DESCRIÇÃO É OPCIONAL. Removido
+  TransactionValidationError.EmptyDescription; campo com label "Descrição
+  (opcional)"; teste blankDescriptionIsRejected virou blankDescriptionIsAccepted
+  (salva com descrição vazia; o extrato mostra "Sem descrição").
+  Validações restantes: valor inválido, valor não-positivo, categoria vazia.
 
 --------------------------------------------------------------------------------
 6. O QUE AINDA NÃO EXISTE (próximas etapas — não duplicar o que já foi feito)
