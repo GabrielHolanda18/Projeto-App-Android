@@ -3,6 +3,7 @@ package br.com.comercio.data.repository
 import android.content.Context
 import br.com.comercio.data.local.database.AppDatabase
 import br.com.comercio.domain.repository.EstablishmentRepository
+import br.com.comercio.domain.repository.RecurringTransactionRepository
 import br.com.comercio.domain.repository.TransactionRepository
 
 object RepositoryProvider {
@@ -16,6 +17,15 @@ object RepositoryProvider {
         return TransactionRepositoryImpl(
             transactionDao = database.transactionDao(),
             transactionReportDao = database.transactionReportDao()
+        )
+    }
+
+    fun provideRecurringTransactionRepository(context: Context): RecurringTransactionRepository {
+        val database = AppDatabase.getInstance(context.applicationContext)
+        return RecurringTransactionRepositoryImpl(
+            recurringDao = database.recurringTransactionDao(),
+            transactionDao = database.transactionDao(),
+            database = database
         )
     }
 }

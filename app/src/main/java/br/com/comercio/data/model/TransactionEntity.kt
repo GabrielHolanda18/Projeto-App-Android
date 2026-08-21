@@ -33,7 +33,10 @@ data class TransactionEntity(
     val timestamp: Long,
 
     @ColumnInfo(name = "description")
-    val description: String
+    val description: String,
+
+    @ColumnInfo(name = "recurringTransactionId")
+    val recurringTransactionId: String? = null
 ) {
     init {
         require(id.isNotBlank()) { "id não pode estar em branco" }
@@ -47,14 +50,16 @@ data class TransactionEntity(
             amount: BigDecimal,
             category: String,
             timestamp: Long = System.currentTimeMillis(),
-            description: String = ""
+            description: String = "",
+            recurringTransactionId: String? = null
         ): TransactionEntity = TransactionEntity(
             id = UUID.randomUUID().toString(),
             type = type,
             amount = amount,
             category = category,
             timestamp = timestamp,
-            description = description
+            description = description,
+            recurringTransactionId = recurringTransactionId
         )
     }
 }

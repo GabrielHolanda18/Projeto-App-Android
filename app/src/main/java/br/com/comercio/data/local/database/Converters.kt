@@ -1,6 +1,7 @@
 package br.com.comercio.data.local.database
 
 import androidx.room.TypeConverter
+import br.com.comercio.data.model.RecurringFrequency
 import br.com.comercio.data.model.TransactionType
 import java.math.BigDecimal
 
@@ -18,4 +19,11 @@ class Converters {
 
     @TypeConverter
     fun stringToBigDecimal(value: String?): BigDecimal? = value?.toBigDecimal()
+
+    @TypeConverter
+    fun recurringFrequencyToString(value: RecurringFrequency?): String? = value?.name
+
+    @TypeConverter
+    fun stringToRecurringFrequency(value: String?): RecurringFrequency? =
+        value?.let(RecurringFrequency::valueOf)
 }

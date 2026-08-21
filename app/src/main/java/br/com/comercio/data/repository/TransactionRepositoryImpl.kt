@@ -12,7 +12,6 @@ import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -23,9 +22,7 @@ class TransactionRepositoryImpl(
     private val transactionReportDao: TransactionReportDao
 ) : TransactionRepository {
 
-    companion object {
-        private val invalidation = MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
-    }
+    private val invalidation = TransactionInvalidation.flow
 
     override fun observeAll(): Flow<List<TransactionEntity>> = transactionDao.observeAll()
 
@@ -73,19 +70,19 @@ class TransactionRepositoryImpl(
     override suspend fun getById(id: String): TransactionEntity? = transactionDao.getById(id)
 
     override suspend fun insert(transaction: TransactionEntity): Long =
-        transactionDao.insert(transaction).also { invalidation.tryEmit(Unit) }
+        transactionDao.insert(transaction).also { TransactionInvalidation.signal() }
 
     override suspend fun insertAll(transactions: List<TransactionEntity>) =
-        transactionDao.applyBatch(transactions).also { invalidation.tryEmit(Unit) }
+        transactionDao.applyBatch(transactions).also { TransactionInvalidation.signal() }
 
     override suspend fun update(transaction: TransactionEntity) =
-        transactionDao.update(transaction).also { invalidation.tryEmit(Unit) }
+        transactionDao.update(transaction).also { TransactionInvalidation.signal() }
 
     override suspend fun delete(transaction: TransactionEntity) =
-        transactionDao.delete(transaction).also { invalidation.tryEmit(Unit) }
+        transactionDao.delete(transaction).also { TransactionInvalidation.signal() }
 
     override fun observeCategories(): Flow<List<String>> = transactionDao.observeCategories()
 
     override suspend fun deleteById(id: String): Int =
-        transactionDao.deleteById(id).also { invalidation.tryEmit(Unit) }
+        transactionDao.deleteById(id).also { TransactionInvalidation.signal() }
 }
