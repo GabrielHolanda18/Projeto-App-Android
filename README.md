@@ -41,6 +41,7 @@ O projeto nasceu com regras rígidas de qualidade: código em Kotlin, interface 
 - **Nome do estabelecimento:** engrenagem no topo do painel abre "Meu Negócio" — o nome digitado aparece na barra superior do painel e fica salvo no aparelho.
 - **Adicionar lançamento:** registrar entrada ou saída com valor, categoria e descrição; status bar integrada ao cabeçalho, botão fixo na base, seletor segmentado, campos com ícones e categoria inteligente com sugestões/cadastro rápido (com validação e proteção contra toque duplo).
 - **Histórico:** lista de lançamentos com busca por categoria/descrição, agrupada por dia com cabeçalhos fixos e sinais +R$ / -R$; cada item permite **editar** (formulário pré-preenchido) ou **excluir** (confirmação).
+- **Recorrências:** cadastrar assinaturas mensais, semanais ou anuais com presets de serviços, pausar/excluir e gerar automaticamente os lançamentos no vencimento, sem duplicidade.
 - **Criptografia total:** o banco de dados é criptografado no aparelho (SQLCipher) e a chave fica protegida pelo cofre de segurança do Android (Keystore).
 - **Exportação CSV pronta:** motor de exportação implementado e testado (a tela que dispara a exportação ainda não existe — ver [Próximas etapas](#próximas-etapas)).
 
@@ -98,7 +99,7 @@ app/src/main/java/br/com/comercio/
     └── ui/features/            #   Telas: dashboard, adicionar, histórico
         └── (cada tela = Rota + Tela + ViewModel)
 
-app/src/test/                   # Testes unitários (21 no total)
+app/src/test/                   # Testes unitários (28 no total)
 app/schemas/                    # Esquema do banco (gerado automaticamente — versionar!)
 ```
 
@@ -110,11 +111,12 @@ app/schemas/                    # Esquema do banco (gerado automaticamente — v
 ./gradlew testDebugUnitTest
 ```
 
-Os 21 testes cobrem:
+Os 28 testes cobrem:
 - **Sanitização CSV** (10 testes): impede que um texto digitado pelo usuário vire uma fórmula executável ao abrir no Excel (vulnerabilidade conhecida como CWE-1236) — ex.: valores começando com `=`, `+`, `-` ou `@` são neutralizados.
 - **Tela de adicionar** (6 testes): happy path (insere exatamente 1 transação), 3 bordas de validação (valor inválido, valor não-positivo, categoria vazia), descrição opcional aceita em branco e prova de que clicar duas vezes no botão salvar **não duplica** a transação.
 - **Nome do estabelecimento** (3 testes): o campo começa com o nome salvo, salvar grava o nome sem espaços extras e um nome em branco é rejeitado sem chamar o repositório.
 - **Edição de lançamento** (2 testes): atualizar preserva id/timestamp e uma edição com id inexistente nunca insere uma nova transação.
+- **Recorrências** (7 testes): validação do formulário e cálculo de vencimentos mensal, semanal e anual, incluindo último dia de meses curtos.
 
 ## Decisões técnicas (leia antes de mexer no código)
 
@@ -170,7 +172,7 @@ Aceitas de propósito nesta fase (não são bugs):
 1. **Sync** no Android Studio sem erros.
 2. `./gradlew :app:assembleDebug` gera o APK.
 3. **Teste de ponta a ponta**: rodar no aparelho/emulador; navegar pelas 3 abas; adicionar 1 entrada e 1 saída; conferir painel (abas de mês, Entrada/Saída, donut com o Saldo Atual no centro), mensagem de sucesso, histórico com busca, edição e exclusão de um lançamento.
-4. `./gradlew testDebugUnitTest` — todos os 21 testes verdes.
+4. `./gradlew testDebugUnitTest` — todos os 28 testes verdes.
 
 ---
 
