@@ -39,8 +39,8 @@ O projeto nasceu com regras rígidas de qualidade: código em Kotlin, interface 
 **Já implementado:**
 - **Painel Fluxo de Caixa:** abas por mês (Jan..Dez) ou tudo, cards de **Entrada** e **Saída**, gráfico donut **Ganhos vs Despesas** com o **Saldo Atual no centro** (vermelho se negativo, verde se positivo) e lista **Maiores Gastos** — nomes coloridos por categoria, valor em vermelho, com divisórias; barra inferior branca neutra, barra superior centralizada com divisor.
 - **Nome do estabelecimento:** engrenagem no topo do painel abre "Meu Negócio" — o nome digitado aparece na barra superior do painel e fica salvo no aparelho.
-- **Adicionar lançamento:** registrar entrada ou saída com valor, categoria e descrição (com validação de formulário e proteção contra toque duplo no botão).
-- **Histórico:** lista de lançamentos com busca por categoria/descrição, agrupada por dia com cabeçalhos fixos e sinais +R$ / -R$.
+- **Adicionar lançamento:** registrar entrada ou saída com valor, categoria e descrição; status bar integrada ao cabeçalho, botão fixo na base, seletor segmentado, campos com ícones e categoria inteligente com sugestões/cadastro rápido (com validação e proteção contra toque duplo).
+- **Histórico:** lista de lançamentos com busca por categoria/descrição, agrupada por dia com cabeçalhos fixos e sinais +R$ / -R$; cada item permite **editar** (formulário pré-preenchido) ou **excluir** (confirmação).
 - **Criptografia total:** o banco de dados é criptografado no aparelho (SQLCipher) e a chave fica protegida pelo cofre de segurança do Android (Keystore).
 - **Exportação CSV pronta:** motor de exportação implementado e testado (a tela que dispara a exportação ainda não existe — ver [Próximas etapas](#próximas-etapas)).
 
@@ -98,7 +98,7 @@ app/src/main/java/br/com/comercio/
     └── ui/features/            #   Telas: dashboard, adicionar, histórico
         └── (cada tela = Rota + Tela + ViewModel)
 
-app/src/test/                   # Testes unitários (19 no total)
+app/src/test/                   # Testes unitários (21 no total)
 app/schemas/                    # Esquema do banco (gerado automaticamente — versionar!)
 ```
 
@@ -110,10 +110,11 @@ app/schemas/                    # Esquema do banco (gerado automaticamente — v
 ./gradlew testDebugUnitTest
 ```
 
-Os 19 testes cobrem:
+Os 21 testes cobrem:
 - **Sanitização CSV** (10 testes): impede que um texto digitado pelo usuário vire uma fórmula executável ao abrir no Excel (vulnerabilidade conhecida como CWE-1236) — ex.: valores começando com `=`, `+`, `-` ou `@` são neutralizados.
 - **Tela de adicionar** (6 testes): happy path (insere exatamente 1 transação), 3 bordas de validação (valor inválido, valor não-positivo, categoria vazia), descrição opcional aceita em branco e prova de que clicar duas vezes no botão salvar **não duplica** a transação.
 - **Nome do estabelecimento** (3 testes): o campo começa com o nome salvo, salvar grava o nome sem espaços extras e um nome em branco é rejeitado sem chamar o repositório.
+- **Edição de lançamento** (2 testes): atualizar preserva id/timestamp e uma edição com id inexistente nunca insere uma nova transação.
 
 ## Decisões técnicas (leia antes de mexer no código)
 
@@ -168,8 +169,8 @@ Aceitas de propósito nesta fase (não são bugs):
 
 1. **Sync** no Android Studio sem erros.
 2. `./gradlew :app:assembleDebug` gera o APK.
-3. **Teste de ponta a ponta**: rodar no aparelho/emulador; navegar pelas 3 abas; adicionar 1 entrada e 1 saída; conferir painel (abas de mês, Ganhos/Gastos, donut com o lucro no centro), mensagem de sucesso, histórico com busca e botão desabilitado durante o salvamento.
-4. `./gradlew testDebugUnitTest` — todos os 19 testes verdes.
+3. **Teste de ponta a ponta**: rodar no aparelho/emulador; navegar pelas 3 abas; adicionar 1 entrada e 1 saída; conferir painel (abas de mês, Entrada/Saída, donut com o Saldo Atual no centro), mensagem de sucesso, histórico com busca, edição e exclusão de um lançamento.
+4. `./gradlew testDebugUnitTest` — todos os 21 testes verdes.
 
 ---
 

@@ -109,7 +109,8 @@
   │       ├── EstablishmentRepository.kt            * (NOVO Etapa 10: interface)
   │       └── TransactionRepository.kt              * (interface)
   └── presentation/
-      ├── ComercioApp.kt                            * (Scaffold + NavHost)
+       ├── ComercioApp.kt                            * (Scaffold + NavHost)
+       ├── ComercioTopBar.kt                         * (HeaderBackground/status bar)
       ├── theme/
       │   ├── Color.kt                              * (REESCRITO na Etapa 5)
       │   ├── Theme.kt                              * (+ LocalSemanticColors)
@@ -123,14 +124,18 @@
           │   ├── StatusViews.kt                    *
           │   └── UiState.kt                        *
           └── features/
-              ├── add/                              (INTOCADO nas Etapas 5–8)
+              ├── add/                              (Etapa 19: edição)
               │   ├── AddTransactionFormState.kt    *
               │   ├── AddTransactionRoute.kt        *
               │   ├── AddTransactionScreen.kt       *
-              │   ├── AddTransactionUiState.kt      *
-              │   ├── AddTransactionViewModel.kt    *
-              │   ├── TransactionValidator.kt       *
-              │   └── components/FormTextField.kt   *
+               │   ├── AddTransactionUiState.kt      *
+               │   ├── AddTransactionViewModel.kt    *
+               │   ├── CategorySuggestions.kt        * (Fase 2)
+               │   ├── TransactionTypeSelector.kt    * (Fase 2)
+               │   ├── TransactionValidator.kt       *
+               │   └── components/
+               │       ├── CategoryDropdown.kt       * (Fase 2)
+               │       └── FormTextField.kt            *
               ├── dashboard/
               │   ├── DashboardData.kt              * (REESCRITO: slices)
               │   ├── DashboardRoute.kt             *
@@ -141,11 +146,11 @@
               │   ├── SummaryCards.kt               * (NOVO na Etapa 7)
               │   └── TopExpensesList.kt            * (NOVO na Etapa 11)
               └── history/
-                  ├── HistoryRoute.kt               * (SIMPLIFICADO)
-                  ├── HistoryScreen.kt              * (REESCRITO)
-                  ├── HistoryViewModel.kt           * (SIMPLIFICADO)
+                   ├── HistoryRoute.kt               * (edição/exclusão Etapa 19)
+                   ├── HistoryScreen.kt              * (busca + confirmação)
+                   ├── HistoryViewModel.kt           * (deleteById Etapa 19)
                   ├── SearchBarUI.kt                * (NOVO na Etapa 8)
-                  └── TransactionListUI.kt          * (NOVO na Etapa 8)
+                   └── TransactionListUI.kt          * (NOVO na Etapa 8; ações Etapa 19)
               └── establishment/                    (NOVO na Etapa 10)
                   ├── EstablishmentRoute.kt          *
                   ├── EstablishmentScreen.kt         *
@@ -366,15 +371,18 @@ presentation/ui/features/dashboard/DashboardRoute.kt — adaptado: coleta
   uiState + selectedPeriod, repassa selectedIndex = ordinal e
   onPeriodSelected = viewModel::selectPeriod; Snackbar em erro (padrão).
 
-presentation/ui/features/history/HistoryViewModel.kt — SIMPLIFICADO (Etapa 8):
-  somente repository.observeAll() + map/catch/stateIn (extrato completo, sem
-  filtros de período). Factory preservada.
+presentation/ui/features/history/HistoryViewModel.kt — SIMPLIFICADO (Etapa 8),
+  ajustado (Etapa 19): repository.observeAll() + map/catch/stateIn (extrato
+  completo, sem filtros de período). deleteById(id) delega ao repositório.
+  Factory preservada.
 
 presentation/ui/features/history/HistoryScreen.kt — REESCRITO (Etapa 8):
   estado local da busca (remember/mutableStateOf) hoisted; filtra por categoria
   OU descrição (trim + ignoreCase); agrupa por dateKey (yyyy-MM-dd); empty
   states distintos ("Nenhum lançamento cadastrado" vs "Nenhum lançamento
-  encontrado"); renderiza SearchBarUI + TransactionListUI.
+  encontrado"); renderiza SearchBarUI + TransactionListUI. (Etapa 19)
+  recebe callbacks de edição/exclusão e exibe AlertDialog de confirmação antes
+  de excluir.
 
 presentation/ui/features/history/SearchBarUI.kt — NOVO (Etapa 8):
   OutlinedTextField com ícone de busca (leading) e limpar (trailing, só com
@@ -387,15 +395,19 @@ presentation/ui/features/history/TransactionListUI.kt — NOVO (Etapa 8):
   cima verde (receita) / baixo vermelho (despesa), com mapa de categorias
   conhecidas ("contas" -> Home, "venda" -> ShoppingCart) e fallback por tipo;
   meio = categoria + descrição (1 linha, ellipsis); direita = sinal explícito
-  "+ R$ 50,00" / "- R$ 20,00" (IncomeText/ExpenseText); friendlyDate via
-  Calendar: "Hoje"/"Ontem"/dd/MM (Locale pt-BR).
+   "+ R$ 50,00" / "- R$ 20,00" (IncomeText/ExpenseText); friendlyDate via
+   Calendar: "Hoje"/"Ontem"/dd/MM (Locale pt-BR). (Etapa 19) cada item tem
+   IconButton de editar (Edit) e excluir (Delete), com callbacks por id/
+   entidade; 150 linhas.
 
 app/src/test/.../CsvExportServiceTest.kt — 10 testes de sanitização/formação.
 app/src/test/.../AddTransactionViewModelTest.kt — 6 testes (happy path, 3
   bordas de validação — valor inválido, valor não-positivo, categoria vazia —
   descrição OPCIONAL aceita em branco, double-submit).
 app/src/test/.../establishment/EstablishmentViewModelTest.kt — 3 testes
-  (prefill, save trims + emite saved, blank rejeitado). TOTAL: 19 testes.
+  (prefill, save trims + emite saved, blank rejeitado).
+app/src/test/.../add/EditTransactionViewModelTest.kt — 2 testes (update
+  preserva id/timestamp; edição inexistente nunca insere). TOTAL: 21 testes.
 
 presentation/navigation/Destination.kt — enum com 4 destinos; AGORA tem flag
   showInBottomBar: as 3 abas (DASHBOARD/ADD/HISTORY) true, ESTABLISHMENT
@@ -403,39 +415,16 @@ presentation/navigation/Destination.kt — enum com 4 destinos; AGORA tem flag
   Const top-level ESTABLISHMENT_ROUTE = "establishment" (mesmo arquivo).
 
 presentation/ComercioApp.kt — shell: NavigationBar filtra
-  Destination.entries por showInBottomBar; topBar por rota:
-  DASHBOARD -> título = nome do estabelecimento salvo (fallback "Fluxo de
-  Caixa") + action IconButton (Icons.Filled.Settings) navegando para
-  ESTABLISHMENT; ESTABLISHMENT -> título "Meu Negócio" (labelRes) +
-  navigationIcon de voltar (Icons.AutoMirrored.Filled.ArrowBack ->
-  popBackStack); ADD/HISTORY inalteradas. O nome é relido via
-  remember(currentDestination?.route) com mutableStateOf — ao voltar de
-  ESTABLISHMENT, a chave muda e a top bar atualiza sozinha.
-  (Etapa 11) topBar transparente: containerColor = Color.Transparent e
-  titleContentColor = onSurface (o verde primaryContainer foi removido —
-  vale para TODAS as rotas).
-  (Etapa 12) NavigationBar com containerColor =
-  MaterialTheme.colorScheme.surface e tonalElevation = 8.dp — remove o tom
-  lavanda padrão do Material 3 (barra branca neutra).
-  (Etapa 13) topBar = Column { TopAppBar(...); HorizontalDivider(
-  outlineVariant, 1.dp) } — divisor imediatamente abaixo da barra; título
-  do Dashboard em titleMedium (era titleLarge); o título da tela
-  (headlineSmall Bold) é a âncora da página. ATENÇÃO: arquivo com 160
-  linhas (regra de ~150 já era 151 antes) — pendência de refactor
-  (extrair TopBar p/ arquivo próprio) se o usuário quiser.
-  (Etapa 14) CenterAlignedTopAppBar (import substituído; OptIn já existia).
-  Título centralizado fica levemente deslocado no Dashboard porque só há a
-  engrenagem à direita (sem ícone à esquerda) — comportamento padrão do M3,
-  aceito pelo usuário (avaliar visualmente). 160 linhas (pendência mantida).
-  Caixa") + action IconButton (Icons.Filled.Settings) navegando para
-  ESTABLISHMENT; ESTABLISHMENT -> título "Meu Negócio" (labelRes) +
-  navigationIcon de voltar (Icons.AutoMirrored.Filled.ArrowBack ->
-  popBackStack); ADD/HISTORY inalteradas. O nome é relido via
-  remember(currentDestination?.route) com mutableStateOf — ao voltar de
-  ESTABLISHMENT, a chave muda e a top bar atualiza sozinha.
-  (Etapa 11) topBar transparente: containerColor = Color.Transparent e
-  titleContentColor = onSurface (o verde primaryContainer foi removido —
-  vale para TODAS as rotas).
+  Destination.entries por showInBottomBar; topBar por rota. DASHBOARD mostra
+  o nome salvo (fallback "Fluxo de Caixa") + Settings; ESTABLISHMENT mostra
+  "Meu Negócio" + voltar; ADD/HISTORY usam labelRes. Top bar transparente,
+  CenterAlignedTopAppBar, divisor outlineVariant 1.dp e NavigationBar
+  surface com tonalElevation 8.dp. (Etapa 19) currentRoute usa
+  currentDestination?.route?.substringBefore("?") para que a rota opcional
+  "add?editId={editId}" não esconda a top bar nem quebre a aba selecionada;
+  NavHost registra editId como argumento String nullable/default null.
+  ComercioApp tem 171 linhas (pendência de extrair TopBar; arquivo já excedia
+  ~150 antes desta etapa).
 
 presentation/ui/features/establishment/EstablishmentUiState.kt — data class:
   input, isSaving, saved, error.
@@ -680,7 +669,7 @@ ETAPA 18 — AUDITORIA (2026-08-20):
   criado por mim (logo_financas.svg — 3 barras brancas ascendentes em
   108x108, Área de Trabalho\Projeto\). Criados: mipmap-anydpi-v26
   (ic_launcher.xml + ic_launcher_round.xml com <monochrome> = foreground),
-  webp legados em 5 densidades, drawable/ic_launcher_foreground.xml
+  PNG legados em 5 densidades, drawable/ic_launcher_foreground.xml
   (vetor das barras) e app/src/main/ic_launcher-playstore.png (padrão de
   template; não referenciado por código).
 - CORRIGIDO NA AUDITORIA: o wizard deixou o fundo padrão #3DDC84 COM GRADE
@@ -695,7 +684,58 @@ ETAPA 18 — AUDITORIA (2026-08-20):
   Legados REGENERADOS via script PowerShell + System.Drawing (PNG nas 5
   densidades + ic_launcher-playstore.png 512px) — os .webp gerados pelo
   wizard foram deletados (mostrariam o desenho antigo em API 24/25).
-  Build OK + 19 testes verdes.
+  Build OK + 21 testes verdes.
+
+ETAPA 19 — AUDITORIA (2026-08-20):
+- IA implementou edição e exclusão no Histórico: cada TransactionItem tem
+  Edit/Delete; Delete abre AlertDialog e chama deleteById após confirmação;
+  Edit navega para "add?editId={editId}" e reutiliza o formulário
+  pré-preenchido (título "Editar transação", botão "Atualizar"). A entidade
+  editada preserva id e timestamp; o sucesso volta ao Histórico.
+- CORRIGIDO NA AUDITORIA: currentDestination.route da rota com argumento é o
+  padrão "add?editId={editId}"; sem normalizar, a top bar sumia e a aba ADD
+  não ficava selecionada. currentRoute agora usa substringBefore("?").
+- CORRIGIDO NA AUDITORIA: edição com id ausente não pode cair em insert nem
+  emitir Saved; editingId é marcado antes do carregamento e update falha
+  explicitamente quando a entidade não existe. Erros de load/delete exibem
+  Snackbar e CancellationException é relançada.
+- CORRIGIDO NA AUDITORIA: confirmação não duplica o prefixo de moeda
+  (formatCurrency já retorna "R$ ..."). Added EditTransactionViewModelTest
+  com 2 casos. Build OK + 21 testes verdes.
+
+ETAPA 20 — AUDITORIA FASE 2 (2026-08-20):
+- Status bar: MainActivity usa SystemBarStyle.light com scrims transparentes;
+  HeaderBackground #F4F9F6 cobre a top bar e a área da status bar; conteúdo
+  permanece Background #F8F9FA.
+- Layout do formulário: AddTransactionScreen separa área rolável com weight(1f)
+  do botão fixo; mantém imePadding, padding horizontal 16.dp, Spacer 16.dp,
+  botão 56.dp/shape 16.dp e Spacer inferior 24.dp.
+- Categoria inteligente: TransactionDao consulta categorias agrupadas com
+  COLLATE NOCASE; repository expõe observeCategories; CategorySuggestions
+  mantém categorias do banco + sugestões locais; CategoryDropdown filtra,
+  seleciona e permite "✨ Adicionar nova categoria". A categoria nova só vai
+  ao banco quando a transação é salva.
+- Pendências resolvidas: NeutralOutline adicionada; estados desabilitados do
+  SegmentedButton usam NeutralSurfaceVariant, DisabledContent e
+  NeutralOutline; campo Valor usa AttachMoney + prefixo R$; seletor e VM
+  extraídos para manter os arquivos principais em até 150 linhas.
+- Build OK + 21 testes verdes. Warnings restantes são preexistentes:
+  Icons.Filled.List e ScrollableTabRow deprecated.
+
+ETAPA 21 — AUDITORIA FASES 3/4 PERFORMANCE (2026-08-20):
+- Fase 4 preservada: AddTransactionRoute reseta/navega antes do Snackbar;
+  RepositoryImpl usa tryEmit + flowOn(Dispatchers.Default) nos relatórios;
+  DashboardViewModel usa distinctUntilChanged + flowOn(Default).
+- CORRIGIDO NA AUDITORIA: o SharedFlow de invalidação foi colocado no
+  companion object de TransactionRepositoryImpl. RepositoryProvider cria
+  uma instância por ViewModel; um fluxo por instância faria o Dashboard não
+  receber refresh após um insert/update/delete feito pelo formulário.
+- Fase 3 ainda não aplicada integralmente: TransactionReportDao continua
+  com queries suspend; AppDatabase ainda não usa WAL; ComercioApplication não
+  faz warm-up; leitura do nome do estabelecimento continua síncrona na
+  composição; writes do repository não usam withContext(IO). Esses itens não
+  foram misturados à correção imediata da Fase 4.
+- Build OK + 21 testes verdes.
 
 --------------------------------------------------------------------------------
 6. O QUE AINDA NÃO EXISTE (próximas etapas — não duplicar o que já foi feito)
@@ -704,7 +744,6 @@ ETAPA 18 — AUDITORIA (2026-08-20):
 - Dark theme (ComercioTheme é apenas light).
 - Nenhuma entidade além de TransactionEntity (produtos, vendas etc.).
 - Testes instrumentados rodando (dependências de teste já configuradas).
-- Editor de lançamento (editar/excluir transação existente).
 - Página "Geral" do dashboard: o período GERAL já funciona no ViewModel.
 
 --------------------------------------------------------------------------------
@@ -712,11 +751,11 @@ ETAPA 18 — AUDITORIA (2026-08-20):
 --------------------------------------------------------------------------------
 1. Android Studio: File -> Sync Project with Gradle Files (sem erros).
 2. ./gradlew :app:assembleDebug (gera APK).
-3. ./gradlew :app:testDebugUnitTest — TODOS OS 19 TESTES VERDES (10 CSV +
-   6 AddTransaction + 3 Establishment).
+3. ./gradlew :app:testDebugUnitTest — TODOS OS 21 TESTES VERDES (10 CSV +
+   6 AddTransaction + 2 EditTransaction + 3 Establishment).
 4. Teste de ponta a ponta: rodar no device/emulador; navegar pelas 3 abas;
    adicionar 1 INCOME e 1 EXPENSE; conferir Dashboard (abas Jan..Dez/Tudo,
-   cards Ganhos/Gastos, donut Ganhos vs Despesas com o lucro no centro),
+    cards Entrada/Saída, donut Ganhos vs Despesas com o Saldo Atual no centro),
    Snackbar de sucesso, extrato com busca (categoria/descrição), agrupamento
    por data com cabeçalhos fixos (Hoje/Ontem/dd-MM) e sinais + R$ / - R$.
    Nome do estabelecimento: engrenagem na top bar do Dashboard -> digitar
@@ -727,6 +766,8 @@ ETAPA 18 — AUDITORIA (2026-08-20):
 6. Double-submit em AddTransactionViewModel não duplica transação (testado).
 7. Nome do estabelecimento com só espaços: botão Salvar desabilitado (o
    supportingText do campo só aparece após tentar salvar um nome inválido).
+8. Histórico: editar preserva id/timestamp e atualizar o lançamento; excluir
+   exige confirmação e remove o item da lista.
 
 --------------------------------------------------------------------------------
 8. REGRAS PARA NOVOS ARQUIVOS DE CÓDIGO
