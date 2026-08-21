@@ -6,5 +6,6 @@ data class AddTransactionFormState(
     val type: TransactionType = TransactionType.EXPENSE,
     val amountText: String = "",
     val categoryText: String = "",
-    val descriptionText: String = ""
+    val descriptionText: String = "",
+    val editingId: String? = null
 )

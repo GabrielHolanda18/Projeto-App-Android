@@ -40,6 +40,9 @@ abstract class TransactionDao {
     )
     abstract fun observeBetween(start: Long, end: Long): Flow<List<TransactionEntity>>
 
+    @Query("SELECT category FROM transactions GROUP BY category COLLATE NOCASE ORDER BY category COLLATE NOCASE ASC")
+    abstract fun observeCategories(): Flow<List<String>>
+
     @Query("DELETE FROM transactions WHERE id = :id")
     abstract suspend fun deleteById(id: String): Int
 

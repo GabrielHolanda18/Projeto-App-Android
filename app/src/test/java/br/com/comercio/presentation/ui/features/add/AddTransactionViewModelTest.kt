@@ -5,10 +5,12 @@ import br.com.comercio.data.model.TransactionType
 import br.com.comercio.domain.repository.TransactionRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -37,6 +39,7 @@ class AddTransactionViewModelTest {
     @Test
     fun happyPathPersistsValidTransactionExactlyOnce() = runTest(dispatcher) {
         val repository = mockk<TransactionRepository>()
+        every { repository.observeCategories() } returns flowOf(emptyList())
         coEvery { repository.insert(any()) } returns 1L
 
         val viewModel = AddTransactionViewModel(repository)
@@ -59,6 +62,7 @@ class AddTransactionViewModelTest {
     @Test
     fun negativeAmountIsRejectedAndNeverPersisted() = runTest(dispatcher) {
         val repository = mockk<TransactionRepository>()
+        every { repository.observeCategories() } returns flowOf(emptyList())
         val viewModel = AddTransactionViewModel(repository)
 
         viewModel.onAmountChanged("-5")
@@ -75,6 +79,7 @@ class AddTransactionViewModelTest {
     @Test
     fun emptyAmountIsRejected() = runTest(dispatcher) {
         val repository = mockk<TransactionRepository>()
+        every { repository.observeCategories() } returns flowOf(emptyList())
         val viewModel = AddTransactionViewModel(repository)
 
         viewModel.onAmountChanged("")
@@ -90,6 +95,7 @@ class AddTransactionViewModelTest {
     @Test
     fun blankCategoryIsRejected() = runTest(dispatcher) {
         val repository = mockk<TransactionRepository>()
+        every { repository.observeCategories() } returns flowOf(emptyList())
         val viewModel = AddTransactionViewModel(repository)
 
         viewModel.onAmountChanged("10")
@@ -105,6 +111,7 @@ class AddTransactionViewModelTest {
     @Test
     fun blankDescriptionIsAccepted() = runTest(dispatcher) {
         val repository = mockk<TransactionRepository>()
+        every { repository.observeCategories() } returns flowOf(emptyList())
         coEvery { repository.insert(any()) } returns 1L
         val viewModel = AddTransactionViewModel(repository)
 
@@ -123,6 +130,7 @@ class AddTransactionViewModelTest {
     @Test
     fun doubleSubmitPersistsOnlyOnce() = runTest(dispatcher) {
         val repository = mockk<TransactionRepository>()
+        every { repository.observeCategories() } returns flowOf(emptyList())
         coEvery { repository.insert(any()) } returns 1L
         val viewModel = AddTransactionViewModel(repository)
 

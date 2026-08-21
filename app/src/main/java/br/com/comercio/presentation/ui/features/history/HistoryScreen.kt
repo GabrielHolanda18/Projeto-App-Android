@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,20 +21,44 @@ import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.presentation.ui.common.ErrorView
 import br.com.comercio.presentation.ui.common.LoadingView
 import br.com.comercio.presentation.ui.common.UiState
+import br.com.comercio.presentation.ui.common.formatCurrency
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 @Composable
-fun HistoryScreen(uiState: UiState<List<TransactionEntity>>) {
+fun HistoryScreen(
+    uiState: UiState<List<TransactionEntity>>,
+    onEditTransaction: (String) -> Unit,
+    onDeleteTransaction: (TransactionEntity) -> Unit
+) {
     var query by remember { mutableStateOf("") }
+    var transactionToDelete by remember { mutableStateOf<TransactionEntity?>(null) }
     when (val state = uiState) {
         UiState.Loading -> LoadingView()
         is UiState.Error -> ErrorView(state.message)
         is UiState.Success -> HistoryContent(
             transactions = state.data,
             query = query,
-            onQueryChange = { query = it }
+            onQueryChange = { query = it },
+            onEdit = onEditTransaction,
+            onDelete = { transactionToDelete = it }
+        )
+    }
+    transactionToDelete?.let { target ->
+        AlertDialog(
+            onDismissRequest = { transactionToDelete = null },
+            title = { Text("Excluir lançamento?") },
+            text = { Text("Excluir ${target.category} de ${formatCurrency(target.amount)}?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeleteTransaction(target)
+                    transactionToDelete = null
+                }) { Text("Confirmar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { transactionToDelete = null }) { Text("Cancelar") }
+            }
         )
     }
 }
@@ -41,7 +67,9 @@ fun HistoryScreen(uiState: UiState<List<TransactionEntity>>) {
 private fun HistoryContent(
     transactions: List<TransactionEntity>,
     query: String,
-    onQueryChange: (String) -> Unit
+    onQueryChange: (String) -> Unit,
+    onEdit: (String) -> Unit,
+    onDelete: (TransactionEntity) -> Unit
 ) {
     val term = query.trim()
     val filtered = if (term.isEmpty()) {
@@ -74,7 +102,7 @@ private fun HistoryContent(
                 )
             }
         } else {
-            TransactionListUI(groups = groups)
+            TransactionListUI(groups = groups, onEdit = onEdit, onDelete = onDelete)
         }
     }
 }

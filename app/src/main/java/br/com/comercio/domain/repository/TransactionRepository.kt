@@ -41,4 +41,6 @@ interface TransactionRepository {
     suspend fun delete(transaction: TransactionEntity)
 
     suspend fun deleteById(id: String): Int
+
+    fun observeCategories(): Flow<List<String>>
 }

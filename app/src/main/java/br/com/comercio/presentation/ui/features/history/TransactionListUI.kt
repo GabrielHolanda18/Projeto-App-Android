@@ -10,11 +10,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,7 +43,9 @@ import java.util.Locale
 
 @Composable
 fun TransactionListUI(
-    groups: Map<String, List<TransactionEntity>>
+    groups: Map<String, List<TransactionEntity>>,
+    onEdit: (String) -> Unit,
+    onDelete: (TransactionEntity) -> Unit
 ) {
     LazyColumn {
         groups.forEach { (_, items) ->
@@ -59,14 +64,18 @@ fun TransactionListUI(
                 }
             }
             items(items, key = { it.id }) { transaction ->
-                TransactionItem(transaction)
+                TransactionItem(transaction,
+                    onEdit = { onEdit(transaction.id) }, onDelete = { onDelete(transaction) })
             }
         }
     }
 }
 
 @Composable
-fun TransactionItem(transaction: TransactionEntity) {
+fun TransactionItem(
+    transaction: TransactionEntity,
+    onEdit: () -> Unit, onDelete: () -> Unit
+) {
     val isIncome = transaction.type == TransactionType.INCOME
     val accent = if (isIncome) Income else Expense
     val valueColor = if (isIncome) IncomeText else ExpenseText
@@ -85,9 +94,7 @@ fun TransactionItem(transaction: TransactionEntity) {
             shape = CircleShape,
             modifier = Modifier.size(40.dp)
         ) {
-            androidx.compose.foundation.layout.Box(
-                contentAlignment = Alignment.Center
-            ) {
+            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
                 Icon(imageVector = icon, contentDescription = null)
             }
         }
@@ -107,13 +114,13 @@ fun TransactionItem(transaction: TransactionEntity) {
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Text(
-            text = signPrefix(isIncome) + " " + formatCurrency(transaction.amount),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = valueColor,
-            textAlign = TextAlign.End
-        )
+        Text(signPrefix(isIncome) + " " + formatCurrency(transaction.amount),
+            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+            color = valueColor, textAlign = TextAlign.End)
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, "Editar", Modifier.size(16.dp)) }
+            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "Excluir", Modifier.size(16.dp)) }
+        }
     }
 }
 
@@ -136,11 +143,8 @@ private fun friendlyDate(timestamp: Long): String {
     return when {
         dayKey(date) == dayKey(today) -> "Hoje"
         dayKey(date) == dayKey(yesterday) -> "Ontem"
-        else -> SimpleDateFormat("dd/MM", locale()).format(date.time)
+        else -> SimpleDateFormat("dd/MM", Locale.forLanguageTag("pt-BR")).format(date.time)
     }
 }
 
-private fun dayKey(calendar: Calendar): String =
-    "${calendar.get(Calendar.YEAR)}-${calendar.get(Calendar.DAY_OF_YEAR)}"
-
-private fun locale(): Locale = Locale.forLanguageTag("pt-BR")
+private fun dayKey(calendar: Calendar): String = "${calendar.get(Calendar.YEAR)}-${calendar.get(Calendar.DAY_OF_YEAR)}"

@@ -25,6 +25,10 @@ class HistoryViewModel(
             .catch { emit(UiState.Error(it.message ?: "Falha ao carregar o histórico.", it)) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
+    suspend fun deleteById(id: String) {
+        repository.deleteById(id)
+    }
+
     companion object {
         val Factory = viewModelFactory {
             initializer {

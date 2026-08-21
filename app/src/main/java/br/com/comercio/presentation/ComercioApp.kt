@@ -1,37 +1,29 @@
 package br.com.comercio.presentation
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import br.com.comercio.data.repository.RepositoryProvider
 import br.com.comercio.presentation.navigation.Destination
 import br.com.comercio.presentation.navigation.ESTABLISHMENT_ROUTE
@@ -40,7 +32,6 @@ import br.com.comercio.presentation.ui.features.dashboard.DashboardRoute
 import br.com.comercio.presentation.ui.features.establishment.EstablishmentRoute
 import br.com.comercio.presentation.ui.features.history.HistoryRoute
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ComercioApp() {
     val navController = rememberNavController()
@@ -51,58 +42,24 @@ fun ComercioApp() {
     val establishmentName = remember(currentDestination?.route) {
         mutableStateOf(RepositoryProvider.provideEstablishmentRepository(context).read())
     }
+    val currentRoute = currentDestination?.route?.substringBefore("?")
     val currentLabel = Destination.entries
-        .firstOrNull { it.route == currentDestination?.route }
+        .firstOrNull { it.route == currentRoute }
         ?.labelRes
-    val isDashboard = currentDestination?.route == Destination.DASHBOARD.route
-    val isEstablishment = currentDestination?.route == ESTABLISHMENT_ROUTE
+    val isDashboard = currentRoute == Destination.DASHBOARD.route
+    val isEstablishment = currentRoute == ESTABLISHMENT_ROUTE
 
     Scaffold(
         topBar = {
-            if (currentLabel != null) {
-                Column {
-                    CenterAlignedTopAppBar(
-                        title = {
-                            if (isDashboard) {
-                                Text(
-                                    establishmentName.value?.takeIf { it.isNotBlank() }
-                                        ?: "Fluxo de Caixa",
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                            } else {
-                                Text(stringResource(currentLabel))
-                            }
-                        },
-                        navigationIcon = {
-                            if (isEstablishment) {
-                                IconButton(onClick = { navController.popBackStack() }) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "Voltar"
-                                    )
-                                }
-                            }
-                        },
-                        actions = {
-                            if (isDashboard) {
-                                IconButton(onClick = { navController.navigate(ESTABLISHMENT_ROUTE) }) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Settings,
-                                        contentDescription = "Configurações"
-                                    )
-                                }
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.Transparent,
-                            titleContentColor = MaterialTheme.colorScheme.onSurface
-                        )
-                    )
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                        thickness = 1.dp
-                    )
-                }
+            currentLabel?.let { label ->
+                ComercioTopBar(
+                    currentLabel = label,
+                    isDashboard = isDashboard,
+                    isEstablishment = isEstablishment,
+                    establishmentName = establishmentName.value,
+                    onNavigateBack = { navController.popBackStack() },
+                    onOpenSettings = { navController.navigate(ESTABLISHMENT_ROUTE) }
+                )
             }
         },
         bottomBar = {
@@ -113,7 +70,7 @@ fun ComercioApp() {
                 Destination.entries
                     .filter { it.showInBottomBar }
                     .forEach { destination ->
-                        val selected = currentDestination?.route == destination.route
+                        val selected = currentRoute == destination.route
                         NavigationBarItem(
                             selected = selected,
                             onClick = {
@@ -143,11 +100,19 @@ fun ComercioApp() {
             composable(Destination.DASHBOARD.route) {
                 DashboardRoute(snackbarHostState)
             }
-            composable(Destination.ADD.route) {
-                AddTransactionRoute(snackbarHostState)
+            composable("add?editId={editId}",
+                listOf(navArgument("editId") {
+                    type = NavType.StringType; nullable = true; defaultValue = null
+                })
+            ) { entry ->
+                AddTransactionRoute(
+                    snackbarHostState = snackbarHostState,
+                    editId = entry.arguments?.getString("editId"),
+                    onNavigateBack = { navController.popBackStack() }
+                )
             }
             composable(Destination.HISTORY.route) {
-                HistoryRoute(snackbarHostState)
+                HistoryRoute(snackbarHostState, navController)
             }
             composable(ESTABLISHMENT_ROUTE) {
                 EstablishmentRoute(

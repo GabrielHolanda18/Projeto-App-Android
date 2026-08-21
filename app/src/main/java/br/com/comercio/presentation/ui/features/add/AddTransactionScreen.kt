@@ -2,41 +2,47 @@ package br.com.comercio.presentation.ui.features.add
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AttachMoney
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import br.com.comercio.data.model.TransactionType
-import br.com.comercio.presentation.ui.features.add.components.FormTextField
 import br.com.comercio.presentation.theme.OnPrimary
+import br.com.comercio.presentation.ui.features.add.components.CategoryDropdown
+import br.com.comercio.presentation.ui.features.add.components.FormTextField
 
 @Composable
 fun AddTransactionScreen(
     formState: AddTransactionFormState,
     uiState: AddTransactionUiState,
+    categories: List<String>,
+    onAddCategory: (String) -> Unit,
     onTypeSelected: (TransactionType) -> Unit,
     onAmountChanged: (String) -> Unit,
     onCategoryChanged: (String) -> Unit,
     onDescriptionChanged: (String) -> Unit,
-    onSubmit: () -> Unit
+    onSubmit: () -> Unit,
+    isEditing: Boolean = false
 ) {
     val errors = (uiState as? AddTransactionUiState.ValidationError)?.errors.orEmpty()
     val saving = uiState is AddTransactionUiState.Saving
-
     val amountError = errors.firstNotNullOfOrNull {
         when (it) {
             TransactionValidationError.InvalidAmount -> "Valor inválido"
@@ -52,52 +58,63 @@ fun AddTransactionScreen(
 
     Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp)
-            .imePadding(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .fillMaxSize()
+            .imePadding()
     ) {
-        Text(
-            text = "Nova transação",
-            style = MaterialTheme.typography.headlineSmall
-        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Spacer(modifier = Modifier.height(24.dp))
+            Text(
+                text = if (isEditing) "Editar transação" else "Nova transação",
+                style = MaterialTheme.typography.headlineSmall
+            )
+            TransactionTypeSelector(
+                selected = formState.type,
+                onSelect = onTypeSelected,
+                enabled = !saving
+            )
+            FormTextField(
+                value = formState.amountText,
+                onValueChange = onAmountChanged,
+                label = "Valor",
+                errorMessage = amountError,
+                keyboardType = KeyboardType.Decimal,
+                leadingIcon = Icons.Filled.AttachMoney,
+                prefixText = "R$"
+            )
+            CategoryDropdown(
+                value = formState.categoryText,
+                onValueChange = onCategoryChanged,
+                categories = categories,
+                onAddCategory = onAddCategory,
+                errorMessage = categoryError
+            )
+            FormTextField(
+                value = formState.descriptionText,
+                onValueChange = onDescriptionChanged,
+                label = "Descrição (opcional)",
+                imeAction = ImeAction.Done,
+                singleLine = false,
+                leadingIcon = Icons.Filled.Edit
+            )
+        }
 
-        TypeSelector(
-            selected = formState.type,
-            onSelect = onTypeSelected,
-            enabled = !saving
-        )
-
-        FormTextField(
-            value = formState.amountText,
-            onValueChange = onAmountChanged,
-            label = "Valor",
-            errorMessage = amountError,
-            keyboardType = KeyboardType.Decimal
-        )
-
-        FormTextField(
-            value = formState.categoryText,
-            onValueChange = onCategoryChanged,
-            label = "Categoria",
-            errorMessage = categoryError
-        )
-
-        FormTextField(
-            value = formState.descriptionText,
-            onValueChange = onDescriptionChanged,
-            label = "Descrição (opcional)",
-            imeAction = ImeAction.Done,
-            singleLine = false
-        )
+        Spacer(modifier = Modifier.height(16.dp))
 
         Button(
             onClick = onSubmit,
             enabled = !saving,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .padding(horizontal = 16.dp)
+                .height(56.dp),
+            shape = RoundedCornerShape(16.dp)
         ) {
             if (saving) {
                 CircularProgressIndicator(
@@ -106,30 +123,10 @@ fun AddTransactionScreen(
                     color = OnPrimary
                 )
             } else {
-                Text("Salvar")
+                Text(if (isEditing) "Atualizar" else "Salvar")
             }
         }
-    }
-}
 
-@Composable
-private fun TypeSelector(
-    selected: TransactionType,
-    onSelect: (TransactionType) -> Unit,
-    enabled: Boolean
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        TransactionType.entries.forEach { type ->
-            FilterChip(
-                selected = selected == type,
-                onClick = { onSelect(type) },
-                enabled = enabled,
-                label = { Text(if (type == TransactionType.INCOME) "Entrada" else "Saída") }
-            )
-        }
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
