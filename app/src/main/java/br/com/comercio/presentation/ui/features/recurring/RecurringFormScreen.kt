@@ -1,0 +1,143 @@
+package br.com.comercio.presentation.ui.features.recurring
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Business
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import br.com.comercio.data.model.RecurringFrequency
+import br.com.comercio.data.model.TransactionType
+import br.com.comercio.presentation.theme.OnPrimary
+import br.com.comercio.presentation.ui.features.add.components.CategoryDropdown
+import br.com.comercio.presentation.ui.features.add.components.FormTextField
+import br.com.comercio.presentation.ui.features.add.TransactionTypeSelector
+import br.com.comercio.presentation.ui.features.recurring.components.DueDaySelector
+import br.com.comercio.presentation.ui.features.recurring.components.RecurringFrequencySelector
+import br.com.comercio.presentation.ui.features.recurring.components.ServicePresetGrid
+
+@Composable
+fun RecurringFormScreen(
+    formState: RecurringFormState,
+    uiState: RecurringUiState,
+    categories: List<String>,
+    onAddCategory: (String) -> Unit,
+    onNameChanged: (String) -> Unit,
+    onAmountChanged: (String) -> Unit,
+    onCategoryChanged: (String) -> Unit,
+    onTypeChanged: (TransactionType) -> Unit,
+    onFrequencyChanged: (RecurringFrequency) -> Unit,
+    onDueDayChanged: (Int) -> Unit,
+    onDueMonthChanged: (Int) -> Unit,
+    onSubmit: () -> Unit
+) {
+    val saving = uiState is RecurringUiState.Saving
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding()
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text("Nova recorrência", style = MaterialTheme.typography.headlineSmall)
+
+            ServicePresetGrid(
+                onPresetSelected = { preset ->
+                    if (formState.name.isBlank()) onNameChanged(preset.name)
+                    if (formState.category.isBlank()) onCategoryChanged(preset.category)
+                }
+            )
+
+            FormTextField(
+                value = formState.name,
+                onValueChange = onNameChanged,
+                label = "Nome do serviço",
+                leadingIcon = Icons.Filled.Business
+            )
+
+            FormTextField(
+                value = formState.amountText,
+                onValueChange = onAmountChanged,
+                label = "Valor",
+                keyboardType = KeyboardType.Decimal,
+                prefixText = "R$"
+            )
+
+            CategoryDropdown(
+                value = formState.category,
+                onValueChange = onCategoryChanged,
+                categories = categories,
+                onAddCategory = onAddCategory
+            )
+
+            Column {
+                Text("Tipo", style = MaterialTheme.typography.labelLarge)
+                TransactionTypeSelector(
+                    selected = formState.type,
+                    onSelect = onTypeChanged,
+                    enabled = !saving
+                )
+            }
+
+            RecurringFrequencySelector(
+                selected = formState.frequency,
+                onSelect = onFrequencyChanged,
+                enabled = !saving
+            )
+
+            DueDaySelector(
+                frequency = formState.frequency,
+                dueDay = formState.dueDay,
+                dueMonth = formState.dueMonth,
+                onDueDayChanged = onDueDayChanged,
+                onDueMonthChanged = onDueMonthChanged
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(
+            onClick = onSubmit,
+            enabled = !saving,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .height(56.dp),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            if (saving) {
+                CircularProgressIndicator(
+                    modifier = Modifier.height(24.dp),
+                    strokeWidth = 2.dp,
+                    color = OnPrimary
+                )
+            } else {
+                Text("Salvar")
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+    }
+}

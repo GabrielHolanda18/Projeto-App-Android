@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,9 +27,11 @@ fun ComercioTopBar(
     @StringRes currentLabel: Int,
     isDashboard: Boolean,
     isEstablishment: Boolean,
+    isRecurring: Boolean,
     establishmentName: String?,
     onNavigateBack: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenRecurring: () -> Unit = {}
 ) {
     Column(modifier = Modifier.background(HeaderBackground)) {
         CenterAlignedTopAppBar(
@@ -43,7 +46,7 @@ fun ComercioTopBar(
                 }
             },
             navigationIcon = {
-                if (isEstablishment) {
+                if (isEstablishment || isRecurring) {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -54,6 +57,12 @@ fun ComercioTopBar(
             },
             actions = {
                 if (isDashboard) {
+                    IconButton(onClick = onOpenRecurring) {
+                        Icon(
+                            imageVector = Icons.Filled.Autorenew,
+                            contentDescription = "Recorrências"
+                        )
+                    }
                     IconButton(onClick = onOpenSettings) {
                         Icon(
                             imageVector = Icons.Filled.Settings,

@@ -27,10 +27,13 @@ import androidx.navigation.navArgument
 import br.com.comercio.data.repository.RepositoryProvider
 import br.com.comercio.presentation.navigation.Destination
 import br.com.comercio.presentation.navigation.ESTABLISHMENT_ROUTE
+import br.com.comercio.presentation.navigation.RECURRING_ROUTE
 import br.com.comercio.presentation.ui.features.add.AddTransactionRoute
 import br.com.comercio.presentation.ui.features.dashboard.DashboardRoute
 import br.com.comercio.presentation.ui.features.establishment.EstablishmentRoute
 import br.com.comercio.presentation.ui.features.history.HistoryRoute
+import br.com.comercio.presentation.ui.features.recurring.RecurringFormRoute
+import br.com.comercio.presentation.ui.features.recurring.RecurringRoute
 
 @Composable
 fun ComercioApp() {
@@ -48,6 +51,7 @@ fun ComercioApp() {
         ?.labelRes
     val isDashboard = currentRoute == Destination.DASHBOARD.route
     val isEstablishment = currentRoute == ESTABLISHMENT_ROUTE
+    val isRecurring = currentRoute == RECURRING_ROUTE
 
     Scaffold(
         topBar = {
@@ -56,9 +60,11 @@ fun ComercioApp() {
                     currentLabel = label,
                     isDashboard = isDashboard,
                     isEstablishment = isEstablishment,
+                    isRecurring = isRecurring,
                     establishmentName = establishmentName.value,
                     onNavigateBack = { navController.popBackStack() },
-                    onOpenSettings = { navController.navigate(ESTABLISHMENT_ROUTE) }
+                    onOpenSettings = { navController.navigate(ESTABLISHMENT_ROUTE) },
+                    onOpenRecurring = { navController.navigate(RECURRING_ROUTE) }
                 )
             }
         },
@@ -116,6 +122,19 @@ fun ComercioApp() {
             }
             composable(ESTABLISHMENT_ROUTE) {
                 EstablishmentRoute(
+                    snackbarHostState = snackbarHostState,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+            composable(RECURRING_ROUTE) {
+                RecurringRoute(
+                    snackbarHostState = snackbarHostState,
+                    onAddNew = { navController.navigate("recurring_form") },
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+            composable("recurring_form") {
+                RecurringFormRoute(
                     snackbarHostState = snackbarHostState,
                     onNavigateBack = { navController.popBackStack() }
                 )
