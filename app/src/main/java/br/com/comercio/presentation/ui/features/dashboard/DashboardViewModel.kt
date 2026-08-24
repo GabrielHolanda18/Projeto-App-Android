@@ -13,6 +13,7 @@ import br.com.comercio.domain.repository.RecurringTransactionRepository
 import br.com.comercio.domain.repository.TransactionRepository
 import br.com.comercio.presentation.ui.common.MonthPeriod
 import br.com.comercio.presentation.ui.common.UiState
+import br.com.comercio.presentation.ui.common.UserErrorMessage
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.Calendar
@@ -64,7 +65,14 @@ class DashboardViewModel(
             }
         }
             .map<DashboardData, UiState<DashboardData>> { UiState.Success(it) }
-            .catch { emit(UiState.Error(it.message ?: "Falha ao carregar o dashboard.", it)) }
+            .catch {
+                emit(
+                    UiState.Error(
+                        UserErrorMessage.from(it, "Não foi possível carregar o início."),
+                        it
+                    )
+                )
+            }
             .distinctUntilChanged()
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)

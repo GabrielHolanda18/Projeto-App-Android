@@ -12,6 +12,7 @@ import br.com.comercio.domain.repository.RecurringTransactionRepository
 import br.com.comercio.domain.repository.TransactionRepository
 import br.com.comercio.presentation.ui.common.MonthPeriod
 import br.com.comercio.presentation.ui.common.UiState
+import br.com.comercio.presentation.ui.common.UserErrorMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,7 +50,14 @@ class HistoryViewModel(
                 val grouped = rows.groupBy { friendlyDate(it.transaction.timestamp) }
                 UiState.Success<Map<String, List<TransactionListItem>>>(grouped) as UiState<Map<String, List<TransactionListItem>>>
             }
-            .catch { emit(UiState.Error(it.message ?: "Falha ao carregar histórico.", it)) }
+            .catch {
+                emit(
+                    UiState.Error(
+                        UserErrorMessage.from(it, "Não foi possível carregar o histórico."),
+                        it
+                    )
+                )
+            }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 

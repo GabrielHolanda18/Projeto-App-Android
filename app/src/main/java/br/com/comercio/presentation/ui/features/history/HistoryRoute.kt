@@ -9,6 +9,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import br.com.comercio.presentation.ui.common.UiState
+import br.com.comercio.presentation.ui.common.UserErrorMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -48,7 +49,12 @@ fun HistoryRoute(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (cause: Exception) {
-                    snackbarHostState.showSnackbar(cause.message ?: "Falha ao confirmar pagamento.")
+                    snackbarHostState.showSnackbar(
+                        UserErrorMessage.from(
+                            cause,
+                            "Não foi possível confirmar o pagamento."
+                        )
+                    )
                 }
             }
         }

@@ -12,6 +12,7 @@ import br.com.comercio.data.repository.RepositoryProvider
 import br.com.comercio.domain.repository.RecurringTransactionRepository
 import br.com.comercio.domain.repository.TransactionRepository
 import br.com.comercio.presentation.ui.features.add.CategorySuggestions
+import br.com.comercio.presentation.ui.common.UserErrorMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -87,7 +88,10 @@ class RecurringFormViewModel(
                 throw e
             } catch (cause: Exception) {
                 _uiState.value = RecurringUiState.SaveError(
-                    message = cause.message ?: "Falha ao salvar recorrência.",
+                    message = UserErrorMessage.from(
+                        cause,
+                        "Não foi possível salvar a recorrência."
+                    ),
                     cause = cause
                 )
             }

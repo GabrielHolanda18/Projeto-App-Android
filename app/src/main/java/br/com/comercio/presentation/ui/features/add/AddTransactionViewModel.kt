@@ -16,6 +16,7 @@ import br.com.comercio.domain.repository.RecurringTransactionRepository
 import br.com.comercio.domain.repository.TransactionRepository
 import java.util.Calendar
 import br.com.comercio.presentation.ui.features.recurring.components.ServicePreset
+import br.com.comercio.presentation.ui.common.UserErrorMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -126,7 +127,10 @@ class AddTransactionViewModel(
                 throw e
             } catch (cause: Exception) {
                 _uiState.value = AddTransactionUiState.SaveError(
-                    message = cause.message ?: "Falha ao carregar o lançamento.",
+                    message = UserErrorMessage.from(
+                        cause,
+                        "Não foi possível carregar o lançamento."
+                    ),
                     cause = cause
                 )
             }
@@ -245,7 +249,10 @@ class AddTransactionViewModel(
                     throw e
                 } catch (cause: Exception) {
                     _uiState.value = AddTransactionUiState.SaveError(
-                        message = cause.message ?: "Falha ao salvar a transação.",
+                        message = UserErrorMessage.from(
+                            cause,
+                            "Não foi possível salvar a transação."
+                        ),
                         cause = cause
                     )
                 }

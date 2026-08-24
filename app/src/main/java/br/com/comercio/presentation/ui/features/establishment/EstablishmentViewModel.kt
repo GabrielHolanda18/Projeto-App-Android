@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import br.com.comercio.data.repository.RepositoryProvider
 import br.com.comercio.domain.repository.EstablishmentRepository
+import br.com.comercio.presentation.ui.common.UserErrorMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,7 +42,13 @@ class EstablishmentViewModel(
             }
             .onFailure { cause ->
                 _uiState.update {
-                    it.copy(isSaving = false, error = cause.message ?: "Falha ao salvar o nome.")
+                    it.copy(
+                        isSaving = false,
+                        error = UserErrorMessage.from(
+                            cause,
+                            "Não foi possível salvar o nome."
+                        )
+                    )
                 }
             }
     }
