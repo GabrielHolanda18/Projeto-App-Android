@@ -4,6 +4,8 @@ import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.model.TransactionType
 import br.com.comercio.data.model.RecurringTransactionEntity
 import br.com.comercio.data.model.RecurringFrequency
+import br.com.comercio.data.model.RecurringTransactionVersionEntity
+import br.com.comercio.domain.recurring.RecurringEffectivePeriod
 import br.com.comercio.domain.repository.RecurringTransactionRepository
 import br.com.comercio.domain.repository.TransactionRepository
 import io.mockk.coEvery
@@ -154,6 +156,7 @@ class EditTransactionViewModelTest {
         )
         coEvery { repository.getById(existing.id) } returns existing
         coEvery { recurringRepository.getById(template.id) } returns template
+        coEvery { recurringRepository.getVersionAt(template.id, existing.timestamp) } returns null
         coEvery { repository.update(any()) } just Runs
         val viewModel = AddTransactionViewModel(repository, recurringRepository)
 
@@ -171,7 +174,7 @@ class EditTransactionViewModelTest {
     }
 
     @Test
-    fun editingRecurringTransactionForFutureUpdatesTemplateAndCurrentOccurrence() = runTest(dispatcher) {
+    fun editingRecurringTransactionForFutureCreatesVersionFromCurrentMonth() = runTest(dispatcher) {
         val repository = mockk<TransactionRepository>()
         val recurringRepository = mockk<RecurringTransactionRepository>()
         every { repository.observeCategories() } returns flowOf(emptyList())
@@ -194,7 +197,8 @@ class EditTransactionViewModelTest {
         )
         coEvery { repository.getById(existing.id) } returns existing
         coEvery { recurringRepository.getById(template.id) } returns template
-        coEvery { recurringRepository.updateTransactionAndTemplate(any(), any()) } just Runs
+        coEvery { recurringRepository.getVersionAt(template.id, existing.timestamp) } returns null
+        coEvery { recurringRepository.updateTransactionAndVersion(any(), any()) } just Runs
         val viewModel = AddTransactionViewModel(repository, recurringRepository)
 
         viewModel.loadForEdit(existing.id)
@@ -202,19 +206,27 @@ class EditTransactionViewModelTest {
         assertEquals("Conta", viewModel.formState.value.descriptionText)
         viewModel.submit()
         viewModel.chooseRecurringEditScope(RecurringEditScope.THIS_AND_FUTURE)
+        assertTrue(viewModel.uiState.value is AddTransactionUiState.AwaitingRecurringEditStart)
+        viewModel.chooseRecurringEditStart(
+            br.com.comercio.presentation.ui.features.recurring.RecurringEditStart.CURRENT_MONTH
+        )
         advanceUntilIdle()
 
         val updatedTransaction = slot<TransactionEntity>()
-        val updatedTemplate = slot<RecurringTransactionEntity>()
+        val updatedVersion = slot<RecurringTransactionVersionEntity>()
         coVerify(exactly = 1) {
-            recurringRepository.updateTransactionAndTemplate(
+            recurringRepository.updateTransactionAndVersion(
                 capture(updatedTransaction),
-                capture(updatedTemplate)
+                capture(updatedVersion)
             )
         }
         coVerify(exactly = 0) { repository.update(any()) }
         assertEquals("Conta", updatedTransaction.captured.description)
-        assertEquals("Conta", updatedTemplate.captured.name)
+        assertEquals("Conta", updatedVersion.captured.name)
+        assertEquals(
+            RecurringEffectivePeriod.monthStart(existing.timestamp),
+            updatedVersion.captured.effectiveAt
+        )
         assertTrue(viewModel.uiState.value is AddTransactionUiState.Saved)
     }
 }

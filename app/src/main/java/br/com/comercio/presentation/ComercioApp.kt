@@ -29,6 +29,7 @@ import br.com.comercio.R
 import br.com.comercio.presentation.navigation.Destination
 import br.com.comercio.presentation.navigation.ESTABLISHMENT_ROUTE
 import br.com.comercio.presentation.navigation.RECURRING_FORM_ROUTE
+import br.com.comercio.presentation.navigation.RECURRING_EDIT_ROUTE
 import br.com.comercio.presentation.navigation.RECURRING_ROUTE
 import br.com.comercio.presentation.ui.features.add.AddTransactionRoute
 import br.com.comercio.presentation.ui.features.dashboard.DashboardRoute
@@ -51,10 +52,14 @@ fun ComercioApp() {
     val currentLabel = Destination.entries
         .firstOrNull { it.route == currentRoute }
         ?.labelRes
-        ?: if (currentRoute == RECURRING_FORM_ROUTE) R.string.nav_recurring else null
+        ?: if (currentRoute == RECURRING_FORM_ROUTE || currentRoute == "recurring/edit") {
+            R.string.nav_recurring
+        } else null
     val isDashboard = currentRoute == Destination.DASHBOARD.route
     val isEstablishment = currentRoute == ESTABLISHMENT_ROUTE
-    val isRecurring = currentRoute == RECURRING_ROUTE || currentRoute == RECURRING_FORM_ROUTE
+    val isRecurring = currentRoute == RECURRING_ROUTE ||
+        currentRoute == RECURRING_FORM_ROUTE ||
+        currentRoute == "recurring/edit"
 
     Scaffold(
         topBar = {
@@ -136,7 +141,20 @@ fun ComercioApp() {
             composable(RECURRING_ROUTE) {
                 RecurringRoute(
                     snackbarHostState = snackbarHostState,
-                    onCreate = { navController.navigate(RECURRING_FORM_ROUTE) }
+                    onCreate = { navController.navigate(RECURRING_FORM_ROUTE) },
+                    onEdit = { id ->
+                        navController.navigate(RECURRING_EDIT_ROUTE.replace("{editId}", id))
+                    }
+                )
+            }
+            composable(
+                RECURRING_EDIT_ROUTE,
+                listOf(navArgument("editId") { type = NavType.StringType })
+            ) { entry ->
+                RecurringFormRoute(
+                    snackbarHostState = snackbarHostState,
+                    editId = entry.arguments?.getString("editId"),
+                    onNavigateBack = { navController.popBackStack() }
                 )
             }
             composable(RECURRING_FORM_ROUTE) {

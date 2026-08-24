@@ -1,6 +1,11 @@
 package br.com.comercio.presentation.ui.features.recurring
 
 import br.com.comercio.data.model.TransactionEntity
+import br.com.comercio.data.model.RecurringFrequency
+import br.com.comercio.data.model.RecurringTransactionEntity
+import br.com.comercio.data.model.RecurringTransactionVersionEntity
+import br.com.comercio.data.model.TransactionType
+import br.com.comercio.domain.recurring.RecurringEffectivePeriod
 import br.com.comercio.domain.repository.RecurringTransactionRepository
 import br.com.comercio.domain.repository.TransactionRepository
 import io.mockk.Runs
@@ -79,6 +84,43 @@ class RecurringFormViewModelTest {
         }
         assertEquals(template.captured.id, transaction.captured.recurringTransactionId)
         assertEquals("Plano de celular", transaction.captured.description)
+        assertTrue(viewModel.uiState.value is RecurringUiState.Saved)
+    }
+
+    @Test
+    fun editingRecurrenceWaitsForStartMonthAndSavesNextMonthVersion() = runTest(dispatcher) {
+        val repository = mockk<RecurringTransactionRepository>()
+        val transactionRepository = mockk<TransactionRepository>()
+        every { transactionRepository.observeCategories() } returns flowOf(emptyList())
+        val template = RecurringTransactionEntity.create(
+            name = "Salario",
+            amount = java.math.BigDecimal("811.00"),
+            dueDay = 5,
+            category = "Salario",
+            type = TransactionType.INCOME,
+            frequency = RecurringFrequency.MONTHLY
+        )
+        coEvery { repository.getById(template.id) } returns template
+        coEvery { repository.getVersionAt(any(), any()) } returns null
+        coEvery { repository.updateVersion(any()) } just Runs
+        val viewModel = RecurringFormViewModel(repository, transactionRepository)
+
+        viewModel.loadForEdit(template.id)
+        advanceUntilIdle()
+        viewModel.onAmountChanged("900,00")
+        viewModel.submit()
+
+        assertTrue(viewModel.uiState.value is RecurringUiState.AwaitingEditStartChoice)
+        viewModel.chooseEditStart(RecurringEditStart.NEXT_MONTH)
+        advanceUntilIdle()
+
+        val version = slot<RecurringTransactionVersionEntity>()
+        coVerify { repository.updateVersion(capture(version)) }
+        assertEquals(java.math.BigDecimal("900.00"), version.captured.amount)
+        assertEquals(
+            RecurringEffectivePeriod.monthStart(System.currentTimeMillis(), 1),
+            version.captured.effectiveAt
+        )
         assertTrue(viewModel.uiState.value is RecurringUiState.Saved)
     }
 

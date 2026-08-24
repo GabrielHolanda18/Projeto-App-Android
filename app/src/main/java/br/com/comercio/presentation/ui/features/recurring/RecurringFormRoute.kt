@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 fun RecurringFormRoute(
     snackbarHostState: SnackbarHostState,
     onNavigateBack: () -> Unit = {},
+    editId: String? = null,
     viewModel: RecurringFormViewModel = viewModel(factory = RecurringFormViewModel.Factory)
 ) {
     val formState by viewModel.formState.collectAsStateWithLifecycle()
@@ -20,12 +21,21 @@ fun RecurringFormRoute(
     val scope = rememberCoroutineScope()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
 
+    LaunchedEffect(editId) {
+        editId?.let { viewModel.loadForEdit(it) }
+    }
+
     LaunchedEffect(uiState) {
         when (val state = uiState) {
             is RecurringUiState.SaveError -> snackbarHostState.showSnackbar(state.message)
             RecurringUiState.Saved -> {
                 onNavigateBack()
-                scope.launch { snackbarHostState.showSnackbar("Recorrência criada") }
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        if (formState.editingId == null) "Recorrência criada"
+                        else "Recorrência atualizada"
+                    )
+                }
             }
             else -> Unit
         }
@@ -44,6 +54,7 @@ fun RecurringFormRoute(
         onDueDayChanged = viewModel::onDueDayChanged,
         onDueMonthChanged = viewModel::onDueMonthChanged,
         onCreateInitialOccurrenceChanged = viewModel::onCreateInitialOccurrenceChanged,
-        onSubmit = viewModel::submit
+        onSubmit = viewModel::submit,
+        onEditStartSelected = viewModel::chooseEditStart
     )
 }

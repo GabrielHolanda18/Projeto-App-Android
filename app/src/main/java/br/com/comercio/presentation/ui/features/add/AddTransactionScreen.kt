@@ -47,6 +47,7 @@ import br.com.comercio.presentation.ui.features.add.components.FrequencyDropdown
 import br.com.comercio.presentation.ui.features.add.components.ServicePresetChips
 import br.com.comercio.presentation.ui.features.recurring.components.DueDaySelector
 import br.com.comercio.presentation.ui.features.recurring.components.ServicePreset
+import br.com.comercio.presentation.ui.features.recurring.RecurringEditStart
 
 @Composable
 fun AddTransactionScreen(
@@ -65,6 +66,7 @@ fun AddTransactionScreen(
     onPresetSelected: (ServicePreset) -> Unit,
     onSubmit: () -> Unit,
     onRecurringEditScopeSelected: (RecurringEditScope) -> Unit,
+    onRecurringEditStartSelected: (RecurringEditStart) -> Unit,
     isEditing: Boolean = false
 ) {
     val errors = (uiState as? AddTransactionUiState.ValidationError)?.errors.orEmpty()
@@ -227,6 +229,26 @@ fun AddTransactionScreen(
                 ) {
                     Text("Apenas este lançamento")
                 }
+            }
+        )
+    }
+
+    if (uiState is AddTransactionUiState.AwaitingRecurringEditStart) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("Quando aplicar a alteração?") },
+            text = {
+                Text("Escolha quando o novo valor e as novas regras devem começar a valer.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onRecurringEditStartSelected(RecurringEditStart.CURRENT_MONTH)
+                }) { Text("Mês atual") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    onRecurringEditStartSelected(RecurringEditStart.NEXT_MONTH)
+                }) { Text("Próximo mês") }
             }
         )
     }

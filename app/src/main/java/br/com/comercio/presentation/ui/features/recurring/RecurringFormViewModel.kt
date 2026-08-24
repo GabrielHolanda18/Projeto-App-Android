@@ -8,11 +8,13 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import br.com.comercio.background.RecurringDueDate
 import br.com.comercio.data.model.RecurringFrequency
 import br.com.comercio.data.model.RecurringTransactionEntity
+import br.com.comercio.data.model.RecurringTransactionVersionEntity
 import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.model.TransactionType
 import br.com.comercio.data.repository.RepositoryProvider
 import br.com.comercio.domain.recurring.RecurringPeriodKey
 import br.com.comercio.domain.recurring.RecurringDescription
+import br.com.comercio.domain.recurring.RecurringEffectivePeriod
 import br.com.comercio.domain.repository.RecurringTransactionRepository
 import br.com.comercio.domain.repository.TransactionRepository
 import br.com.comercio.presentation.ui.common.UserErrorMessage
@@ -67,6 +69,35 @@ class RecurringFormViewModel(
         _formState.update { it.copy(createInitialOccurrence = value) }
     }
 
+    fun loadForEdit(id: String) {
+        viewModelScope.launch {
+            try {
+                val template = repository.getById(id)
+                    ?: error("Recorrência não encontrada.")
+                val current = repository.getVersionAt(id, System.currentTimeMillis())
+                    ?.asRecurring(template)
+                    ?: template
+                _formState.value = RecurringFormState(
+                    name = RecurringDescription.withoutAutomaticSuffix(current.name),
+                    amountText = current.amount.toPlainString(),
+                    category = current.category,
+                    type = current.type,
+                    frequency = current.frequency,
+                    dueDay = current.dueDay,
+                    dueMonth = current.dueMonth,
+                    editingId = id
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (cause: Exception) {
+                _uiState.value = RecurringUiState.SaveError(
+                    UserErrorMessage.from(cause, "Não foi possível carregar a recorrência."),
+                    cause
+                )
+            }
+        }
+    }
+
     fun submit() {
         if (_uiState.value is RecurringUiState.Saving) return
 
@@ -77,6 +108,10 @@ class RecurringFormViewModel(
         }
 
         val state = _formState.value
+        if (state.editingId != null) {
+            _uiState.value = RecurringUiState.AwaitingEditStartChoice
+            return
+        }
         _uiState.value = RecurringUiState.Saving
         viewModelScope.launch {
             try {
@@ -122,6 +157,43 @@ class RecurringFormViewModel(
     fun reset() {
         _uiState.value = RecurringUiState.Idle
         _formState.value = RecurringFormState()
+    }
+
+    fun chooseEditStart(start: RecurringEditStart) {
+        val state = _formState.value
+        val editingId = state.editingId ?: return
+        if (_uiState.value is RecurringUiState.Saving) return
+        _uiState.value = RecurringUiState.Saving
+        viewModelScope.launch {
+            try {
+                val template = repository.getById(editingId)
+                    ?: error("Recorrência não encontrada.")
+                val edited = template.copy(
+                    name = RecurringDescription.withoutAutomaticSuffix(state.name),
+                    amount = state.amountText.replace(",", ".").trim().toBigDecimal(),
+                    category = state.category.trim(),
+                    type = state.type,
+                    frequency = state.frequency,
+                    dueDay = state.dueDay,
+                    dueMonth = state.dueMonth
+                )
+                val effectiveAt = RecurringEffectivePeriod.monthStart(
+                    System.currentTimeMillis(),
+                    if (start == RecurringEditStart.NEXT_MONTH) 1 else 0
+                )
+                repository.updateVersion(
+                    RecurringTransactionVersionEntity.from(edited, effectiveAt)
+                )
+                _uiState.value = RecurringUiState.Saved
+            } catch (e: CancellationException) {
+                throw e
+            } catch (cause: Exception) {
+                _uiState.value = RecurringUiState.SaveError(
+                    UserErrorMessage.from(cause, "Não foi possível atualizar a recorrência."),
+                    cause
+                )
+            }
+        }
     }
 
     private fun linkInitialOccurrence(

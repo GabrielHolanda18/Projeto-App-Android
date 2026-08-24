@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
@@ -48,7 +49,8 @@ private val Months = listOf("Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ag
 fun RecurringItemCard(
     item: RecurringTransactionEntity,
     onToggleActive: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onEdit: () -> Unit
 ) {
     val name = RecurringDescription.withoutAutomaticSuffix(item.name)
     val preset = ServicePresets.list.firstOrNull { it.name.equals(name, ignoreCase = true) }
@@ -116,6 +118,9 @@ fun RecurringItemCard(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 StatusChip(item.active)
                 Switch(checked = item.active, onCheckedChange = { onToggleActive() })
+                IconButton(onClick = onEdit) {
+                    Icon(Icons.Filled.Edit, contentDescription = "Editar")
+                }
                 IconButton(onClick = onDelete) {
                     Icon(Icons.Filled.Delete, contentDescription = "Excluir")
                 }

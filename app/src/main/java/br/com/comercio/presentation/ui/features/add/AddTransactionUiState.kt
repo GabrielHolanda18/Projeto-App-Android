@@ -8,6 +8,8 @@ sealed interface AddTransactionUiState {
 
     data object AwaitingRecurringEditChoice : AddTransactionUiState
 
+    data object AwaitingRecurringEditStart : AddTransactionUiState
+
     data class ValidationError(
         val errors: List<TransactionValidationError>
     ) : AddTransactionUiState

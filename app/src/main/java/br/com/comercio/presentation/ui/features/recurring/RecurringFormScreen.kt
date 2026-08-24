@@ -16,9 +16,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,9 +50,11 @@ fun RecurringFormScreen(
     onDueDayChanged: (Int) -> Unit,
     onDueMonthChanged: (Int) -> Unit,
     onCreateInitialOccurrenceChanged: (Boolean) -> Unit,
-    onSubmit: () -> Unit
+    onSubmit: () -> Unit,
+    onEditStartSelected: (RecurringEditStart) -> Unit
 ) {
     val saving = uiState is RecurringUiState.Saving
+    val editing = formState.editingId != null
 
     Column(
         modifier = Modifier
@@ -65,7 +69,10 @@ fun RecurringFormScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text("Nova recorrência", style = MaterialTheme.typography.headlineSmall)
+            Text(
+                if (editing) "Editar recorrência" else "Nova recorrência",
+                style = MaterialTheme.typography.headlineSmall
+            )
 
             ServicePresetGrid(
                 onPresetSelected = { preset ->
@@ -119,23 +126,25 @@ fun RecurringFormScreen(
                 onDueMonthChanged = onDueMonthChanged
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Criar o primeiro lançamento agora")
-                    Text(
-                        "Também registra este valor no histórico de hoje",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+            if (!editing) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Criar o primeiro lançamento agora")
+                        Text(
+                            "Também registra este valor no histórico de hoje",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = formState.createInitialOccurrence,
+                        onCheckedChange = onCreateInitialOccurrenceChanged,
+                        enabled = !saving
                     )
                 }
-                Switch(
-                    checked = formState.createInitialOccurrence,
-                    onCheckedChange = onCreateInitialOccurrenceChanged,
-                    enabled = !saving
-                )
             }
         }
 
@@ -157,10 +166,30 @@ fun RecurringFormScreen(
                     color = OnPrimary
                 )
             } else {
-                Text("Salvar")
+                Text(if (editing) "Atualizar" else "Salvar")
             }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+    }
+
+    if (uiState is RecurringUiState.AwaitingEditStartChoice) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("Quando aplicar a alteração?") },
+            text = {
+                Text("Escolha quando o novo valor e as novas regras devem começar a valer.")
+            },
+            confirmButton = {
+                TextButton(onClick = { onEditStartSelected(RecurringEditStart.CURRENT_MONTH) }) {
+                    Text("Mês atual")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { onEditStartSelected(RecurringEditStart.NEXT_MONTH) }) {
+                    Text("Próximo mês")
+                }
+            }
+        )
     }
 }

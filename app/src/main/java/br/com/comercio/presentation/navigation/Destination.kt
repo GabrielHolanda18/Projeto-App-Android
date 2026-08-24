@@ -13,6 +13,7 @@ import br.com.comercio.R
 const val ESTABLISHMENT_ROUTE = "establishment"
 const val RECURRING_ROUTE = "recurring"
 const val RECURRING_FORM_ROUTE = "recurring/new"
+const val RECURRING_EDIT_ROUTE = "recurring/edit?editId={editId}"
 
 enum class Destination(
     val route: String,

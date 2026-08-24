@@ -29,7 +29,8 @@ fun RecurringScreen(
     items: List<RecurringTransactionEntity>,
     onToggleActive: (String, Boolean) -> Unit,
     onDelete: (String) -> Unit,
-    onCreate: () -> Unit
+    onCreate: () -> Unit,
+    onEdit: (String) -> Unit
 ) {
     var deleteTarget by remember { mutableStateOf<RecurringTransactionEntity?>(null) }
 
@@ -65,7 +66,8 @@ fun RecurringScreen(
                     RecurringItemCard(
                         item = item,
                         onToggleActive = { onToggleActive(item.id, !item.active) },
-                        onDelete = { deleteTarget = item }
+                        onDelete = { deleteTarget = item },
+                        onEdit = { onEdit(item.id) }
                     )
                 }
             }

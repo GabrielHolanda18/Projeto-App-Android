@@ -53,6 +53,7 @@ fun AddTransactionRoute(
         onPresetSelected = viewModel::onPresetSelected,
         onSubmit = viewModel::submit,
         onRecurringEditScopeSelected = viewModel::chooseRecurringEditScope,
+        onRecurringEditStartSelected = viewModel::chooseRecurringEditStart,
         isEditing = editing
     )
 }
