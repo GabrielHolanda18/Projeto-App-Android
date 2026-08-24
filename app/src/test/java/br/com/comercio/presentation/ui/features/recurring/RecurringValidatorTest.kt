@@ -46,4 +46,17 @@ class RecurringValidatorTest {
 
         assertTrue(result.errors.contains(RecurringValidationError.InvalidDueMonth))
     }
+
+    @Test
+    fun amountWithMoreThanTwoDecimalPlacesIsRejected() {
+        val result = RecurringValidator.validate(
+            RecurringFormState(
+                name = "Plano",
+                amountText = "10,999",
+                category = "Contas"
+            )
+        ) as RecurringValidationResult.Invalid
+
+        assertTrue(result.errors.contains(RecurringValidationError.InvalidAmount))
+    }
 }

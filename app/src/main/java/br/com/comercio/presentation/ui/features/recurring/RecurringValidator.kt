@@ -40,8 +40,15 @@ object RecurringValidator {
 
     private fun parseAmount(text: String): BigDecimal? {
         return try {
-            text.replace(",", ".").trim().toBigDecimal()
+            text.replace(",", ".").trim().toBigDecimal().also { amount ->
+                require(amount.scale() <= 2)
+                amount.movePointRight(2).longValueExact()
+            }
         } catch (_: NumberFormatException) {
+            null
+        } catch (_: ArithmeticException) {
+            null
+        } catch (_: IllegalArgumentException) {
             null
         }
     }

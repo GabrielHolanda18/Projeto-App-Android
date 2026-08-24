@@ -1,5 +1,6 @@
 package br.com.comercio.presentation.ui.features.add
 
+import br.com.comercio.data.model.RecurringFrequency
 import br.com.comercio.data.model.TransactionType
 import java.math.BigDecimal
 
@@ -10,6 +11,10 @@ sealed interface TransactionValidationError {
     data object AmountMustBePositive : TransactionValidationError
 
     data object EmptyCategory : TransactionValidationError
+
+    data object InvalidDueDay : TransactionValidationError
+
+    data object InvalidDueMonth : TransactionValidationError
 }
 
 data class ValidatedTransaction(
@@ -41,6 +46,15 @@ object TransactionValidator {
             errors += TransactionValidationError.EmptyCategory
         }
 
+        if (form.isRecurring) {
+            if (form.dueDay !in 1..31) {
+                errors += TransactionValidationError.InvalidDueDay
+            }
+            if (form.frequency == RecurringFrequency.ANNUAL && form.dueMonth == null) {
+                errors += TransactionValidationError.InvalidDueMonth
+            }
+        }
+
         if (amount != null && errors.isEmpty()) {
             return TransactionValidationResult.Valid(
                 ValidatedTransaction(
@@ -57,7 +71,12 @@ object TransactionValidator {
 
     private fun parseAmount(input: String): BigDecimal? {
         val cleaned = input.trim().replace(',', '.')
-        if (cleaned.isEmpty()) return null
-        return runCatching { cleaned.toBigDecimal() }.getOrNull()
+        if (cleaned.isEmpty() || cleaned.length > 24) return null
+        return runCatching {
+            cleaned.toBigDecimal().also { amount ->
+                require(amount.scale() <= 2)
+                amount.movePointRight(2).longValueExact()
+            }
+        }.getOrNull()
     }
 }

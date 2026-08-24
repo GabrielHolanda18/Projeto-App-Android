@@ -41,6 +41,11 @@ class CsvExportServiceTest {
     }
 
     @Test
+    fun tabLeadingFormulaIsQuotedAndEscaped() {
+        assertEquals("\"'\t=CMD()\"", CsvSanitizer.escapeField("\t=CMD()"))
+    }
+
+    @Test
     fun fieldWithCommaIsQuoted() {
         assertEquals("\"a,b\"", CsvSanitizer.escapeField("a,b"))
     }
