@@ -13,7 +13,8 @@ object RecurringProjection {
         start: Long,
         end: Long,
         today: Calendar,
-        excludedPeriodKeys: Set<String> = emptySet()
+        excludedPeriodKeys: Set<String> = emptySet(),
+        materializedPeriodKeys: Set<String> = emptySet()
     ): List<TransactionEntity> {
         val todayMidnight = Calendar.getInstance().apply {
             timeInMillis = today.timeInMillis
@@ -46,7 +47,10 @@ object RecurringProjection {
 
                 val periodKey = periodKey(recurring.frequency, occurrence)
                 val exclusionKey = "${recurring.id}|$periodKey"
-                if (recurring.lastProcessedPeriodKey == periodKey || exclusionKey in excludedPeriodKeys) {
+                if (recurring.lastProcessedPeriodKey == periodKey ||
+                    exclusionKey in excludedPeriodKeys ||
+                    exclusionKey in materializedPeriodKeys
+                ) {
                     return emptyList()
                 }
 
@@ -70,11 +74,15 @@ object RecurringProjection {
                     if (recurring.lastProcessedPeriodKey ==
                         periodKey(recurring.frequency, occurrence)
                     ) continue
-                    if ("${recurring.id}|${periodKey(recurring.frequency, occurrence)}" in excludedPeriodKeys) continue
+                    val periodKey = periodKey(recurring.frequency, occurrence)
+                    val recurringPeriodKey = "${recurring.id}|$periodKey"
+                    if (recurringPeriodKey in excludedPeriodKeys ||
+                        recurringPeriodKey in materializedPeriodKeys
+                    ) continue
                     result += projectedTransaction(
                         recurring,
                         occurrence,
-                        periodKey(recurring.frequency, occurrence)
+                        periodKey
                     )
                 }
             }

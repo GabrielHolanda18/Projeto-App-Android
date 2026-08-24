@@ -10,6 +10,7 @@ import br.com.comercio.data.local.database.dao.TransactionReportDao
 import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.model.TransactionType
 import br.com.comercio.domain.model.TransactionListItem
+import br.com.comercio.domain.recurring.RecurringMaterializedPeriods
 import br.com.comercio.domain.recurring.RecurringProjection
 import br.com.comercio.domain.repository.TransactionRepository
 import java.math.BigDecimal
@@ -87,8 +88,19 @@ class TransactionRepositoryImpl(
                 "${it.recurringId}|${it.periodKey}"
             }
             val realRows = realTransactions.map { TransactionListItem(it, isProjected = false) }
+            val materializedPeriodKeys = RecurringMaterializedPeriods.from(
+                transactions = realTransactions,
+                recurringTransactions = recurring
+            )
             val projectedRows = recurring.flatMap { rec ->
-                RecurringProjection.project(rec, start, end, today, excluded)
+                RecurringProjection.project(
+                    recurring = rec,
+                    start = start,
+                    end = end,
+                    today = today,
+                    excludedPeriodKeys = excluded,
+                    materializedPeriodKeys = materializedPeriodKeys
+                )
                     .map { projected -> TransactionListItem(projected, isProjected = true, rec.id) }
             }
             (realRows + projectedRows).sortedByDescending { it.transaction.timestamp }
