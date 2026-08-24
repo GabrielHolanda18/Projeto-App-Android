@@ -46,6 +46,11 @@ fun AddTransactionRoute(
         onAmountChanged = viewModel::onAmountChanged,
         onCategoryChanged = viewModel::onCategoryChanged,
         onDescriptionChanged = viewModel::onDescriptionChanged,
+        onRecurringChanged = viewModel::onRecurringChanged,
+        onFrequencyChanged = viewModel::onFrequencyChanged,
+        onDueDayChanged = viewModel::onDueDayChanged,
+        onDueMonthChanged = viewModel::onDueMonthChanged,
+        onPresetSelected = viewModel::onPresetSelected,
         onSubmit = viewModel::submit,
         isEditing = editing
     )

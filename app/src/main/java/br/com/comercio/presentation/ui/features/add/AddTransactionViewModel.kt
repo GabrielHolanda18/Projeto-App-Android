@@ -5,10 +5,17 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import br.com.comercio.data.model.RecurringFrequency
+import br.com.comercio.data.model.RecurringTransactionEntity
 import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.model.TransactionType
 import br.com.comercio.data.repository.RepositoryProvider
+import br.com.comercio.background.RecurringDueDate
+import br.com.comercio.domain.recurring.RecurringPeriodKey
+import br.com.comercio.domain.repository.RecurringTransactionRepository
 import br.com.comercio.domain.repository.TransactionRepository
+import java.util.Calendar
+import br.com.comercio.presentation.ui.features.recurring.components.ServicePreset
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,7 +26,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 class AddTransactionViewModel(
-    private val repository: TransactionRepository
+    private val repository: TransactionRepository,
+    private val recurringRepository: RecurringTransactionRepository
 ) : ViewModel() {
 
     private val _formState = MutableStateFlow(AddTransactionFormState())
@@ -39,18 +47,52 @@ class AddTransactionViewModel(
         _formState.update { it.copy(type = type) }
     }
     fun onAmountChanged(value: String) {
-        _formState.update { it.copy(amountText = value) }
+        _formState.update { it.copy(amountText = value.take(24)) }
     }
     fun onCategoryChanged(value: String) {
-        _formState.update { it.copy(categoryText = value) }
+        _formState.update { it.copy(categoryText = value.take(60)) }
     }
 
     fun onDescriptionChanged(value: String) {
-        _formState.update { it.copy(descriptionText = value) }
+        _formState.update { it.copy(descriptionText = value.take(500)) }
     }
     fun addCategory(category: String) {
         categorySuggestions.add(category)?.let { trimmed ->
             _formState.update { it.copy(categoryText = trimmed) }
+        }
+    }
+
+    fun onRecurringChanged(checked: Boolean) {
+        _formState.update { it.copy(isRecurring = checked) }
+    }
+
+    fun onFrequencyChanged(frequency: RecurringFrequency) {
+        _formState.update {
+            it.copy(
+                frequency = frequency,
+                dueDay = 1,
+                dueMonth = if (frequency == RecurringFrequency.ANNUAL) (it.dueMonth ?: 1) else null
+            )
+        }
+    }
+
+    fun onDueDayChanged(day: Int) {
+        _formState.update { it.copy(dueDay = day) }
+    }
+
+    fun onDueMonthChanged(month: Int) {
+        _formState.update { it.copy(dueMonth = month) }
+    }
+
+    fun onPresetSelected(preset: ServicePreset) {
+        _formState.update {
+            it.copy(
+                type = TransactionType.EXPENSE,
+                categoryText = preset.category,
+                descriptionText = preset.name,
+                isRecurring = true,
+                frequency = RecurringFrequency.MONTHLY
+            )
         }
     }
 
@@ -65,12 +107,20 @@ class AddTransactionViewModel(
                     )
                     return@launch
                 }
+                val template = existing.recurringTransactionId
+                    ?.let { recurringRepository.getById(it) }
+
                 _formState.value = AddTransactionFormState(
                     type = existing.type,
                     amountText = existing.amount.toPlainString(),
                     categoryText = existing.category,
                     descriptionText = existing.description,
-                    editingId = existing.id
+                    editingId = existing.id,
+                    isRecurring = template != null,
+                    frequency = template?.frequency ?: RecurringFrequency.MONTHLY,
+                    dueDay = template?.dueDay ?: 1,
+                    dueMonth = template?.dueMonth,
+                    linkedRecurringId = template?.id
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -92,6 +142,7 @@ class AddTransactionViewModel(
 
         val validated = (validation as TransactionValidationResult.Valid).transaction
         val editingId = _formState.value.editingId
+        val form = _formState.value
 
         _uiState.value = AddTransactionUiState.Saving
         viewModelScope.launch {
@@ -100,23 +151,76 @@ class AddTransactionViewModel(
                     if (editingId != null) {
                         val existing = repository.getById(editingId)
                             ?: error("Lançamento não encontrado.")
-                        repository.update(
-                            existing.copy(
-                                type = validated.type,
-                                amount = validated.amount,
-                                category = validated.category,
-                                description = validated.description
-                            )
+                        val updated = existing.copy(
+                            type = validated.type,
+                            amount = validated.amount,
+                            category = validated.category,
+                            description = validated.description
                         )
+
+                        val linkedId = form.linkedRecurringId ?: existing.recurringTransactionId
+
+                        if (form.isRecurring && linkedId != null) {
+                            val template = recurringRepository.getById(linkedId)
+                                ?: error("Assinatura vinculada não encontrada.")
+                            recurringRepository.updateTransactionAndTemplate(
+                                transaction = updated,
+                                template = template.copy(
+                                    name = validated.description.ifBlank { validated.category },
+                                    amount = validated.amount,
+                                    category = validated.category,
+                                    type = validated.type,
+                                    frequency = form.frequency,
+                                    dueDay = form.dueDay,
+                                    dueMonth = form.dueMonth
+                                )
+                            )
+                        } else if (form.isRecurring && linkedId == null) {
+                            val template = RecurringTransactionEntity.create(
+                                name = validated.description.ifBlank { validated.category },
+                                amount = validated.amount,
+                                dueDay = form.dueDay,
+                                category = validated.category,
+                                type = validated.type,
+                                frequency = form.frequency,
+                                dueMonth = form.dueMonth
+                            )
+                            val (linkedTransaction, linkedTemplate) = linkInitialOccurrence(updated, template)
+                            recurringRepository.updateTransactionAndInsertTemplate(linkedTransaction, linkedTemplate)
+                        } else if (linkedId != null) {
+                            recurringRepository.updateTransactionAndDeactivateTemplate(updated, linkedId)
+                        } else {
+                            repository.update(updated)
+                        }
                     } else {
-                        repository.insert(
-                            TransactionEntity.create(
+                        if (form.isRecurring) {
+                            val template = RecurringTransactionEntity.create(
+                                name = validated.description.ifBlank { validated.category },
+                                amount = validated.amount,
+                                dueDay = form.dueDay,
+                                category = validated.category,
+                                type = validated.type,
+                                frequency = form.frequency,
+                                dueMonth = form.dueMonth
+                            )
+                            val transaction = TransactionEntity.create(
                                 type = validated.type,
                                 amount = validated.amount,
                                 category = validated.category,
                                 description = validated.description
                             )
-                        )
+                            val (linkedTransaction, linkedTemplate) = linkInitialOccurrence(transaction, template)
+                            recurringRepository.insertTransactionAndTemplate(linkedTransaction, linkedTemplate)
+                        } else {
+                            repository.insert(
+                                TransactionEntity.create(
+                                    type = validated.type,
+                                    amount = validated.amount,
+                                    category = validated.category,
+                                    description = validated.description
+                                )
+                            )
+                        }
                     }
                     _uiState.value = AddTransactionUiState.Saved
                 } catch (e: CancellationException) {
@@ -136,13 +240,35 @@ class AddTransactionViewModel(
         _formState.value = AddTransactionFormState()
     }
 
+    private fun linkInitialOccurrence(
+        transaction: TransactionEntity,
+        template: RecurringTransactionEntity
+    ): Pair<TransactionEntity, RecurringTransactionEntity> {
+        val calendar = Calendar.getInstance().apply { timeInMillis = transaction.timestamp }
+        if (!RecurringDueDate.isDueToday(template, calendar)) {
+            return transaction.copy(recurringTransactionId = template.id) to template
+        }
+
+        val periodKey = RecurringPeriodKey.forTimestamp(template.frequency, calendar)
+        return transaction.copy(
+            recurringTransactionId = template.id,
+            recurringPeriodKey = periodKey
+        ) to template.copy(
+            lastProcessedPeriodKey = periodKey,
+            lastProcessedAt = System.currentTimeMillis()
+        )
+    }
+
     companion object {
         val Factory = viewModelFactory {
             initializer {
                 val context = checkNotNull(this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]) {
                     "Application não disponível"
                 }
-                AddTransactionViewModel(RepositoryProvider.provideTransactionRepository(context))
+                AddTransactionViewModel(
+                    repository = RepositoryProvider.provideTransactionRepository(context),
+                    recurringRepository = RepositoryProvider.provideRecurringTransactionRepository(context)
+                )
             }
         }
     }

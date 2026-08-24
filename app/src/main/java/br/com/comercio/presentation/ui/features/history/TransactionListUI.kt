@@ -1,6 +1,7 @@
 package br.com.comercio.presentation.ui.features.history
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,12 +16,15 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,32 +34,32 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.model.TransactionType
+import br.com.comercio.domain.model.TransactionListItem
 import br.com.comercio.presentation.theme.Expense
 import br.com.comercio.presentation.theme.ExpenseText
 import br.com.comercio.presentation.theme.Income
 import br.com.comercio.presentation.theme.IncomeText
 import br.com.comercio.presentation.ui.common.formatCurrency
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Locale
 
 @Composable
 fun TransactionListUI(
-    groups: Map<String, List<TransactionEntity>>,
+    groups: Map<String, List<TransactionListItem>>,
     onEdit: (String) -> Unit,
-    onDelete: (TransactionEntity) -> Unit
+    onDelete: (TransactionListItem) -> Unit,
+    onConfirmProjection: (TransactionListItem) -> Unit
 ) {
     LazyColumn {
-        groups.forEach { (_, items) ->
-            stickyHeader(key = "group-${items.first().timestamp}") {
+        groups.forEach { (dateLabel, items) ->
+            stickyHeader(key = "group-$dateLabel") {
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 2.dp
                 ) {
                     Text(
-                        text = friendlyDate(items.first().timestamp),
+                        text = dateLabel,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -63,68 +67,126 @@ fun TransactionListUI(
                     )
                 }
             }
-            items(items, key = { it.id }) { transaction ->
-                TransactionItem(transaction,
-                    onEdit = { onEdit(transaction.id) }, onDelete = { onDelete(transaction) })
+            items(items, key = { it.transaction.id }) { item ->
+                TransactionItemRow(
+                    item = item,
+                    onEdit = { onEdit(item.transaction.id) },
+                    onDelete = { onDelete(item) },
+                    onConfirmProjection = { onConfirmProjection(item) }
+                )
             }
         }
     }
 }
 
 @Composable
-fun TransactionItem(
-    transaction: TransactionEntity,
-    onEdit: () -> Unit, onDelete: () -> Unit
+private fun TransactionItemRow(
+    item: TransactionListItem,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onConfirmProjection: () -> Unit
 ) {
+    val isProjected = item.isProjected
+    val transaction = item.transaction
     val isIncome = transaction.type == TransactionType.INCOME
     val accent = if (isIncome) Income else Expense
     val valueColor = if (isIncome) IncomeText else ExpenseText
     val icon = categoryIcon(transaction.type, transaction.category)
+    val borderAlpha = if (isProjected) 0.4f else 1f
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        shape = MaterialTheme.shapes.medium
     ) {
-        Surface(
-            color = accent,
-            contentColor = Color.White,
-            shape = CircleShape,
-            modifier = Modifier.size(40.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                Icon(imageVector = icon, contentDescription = null)
+            Surface(
+                color = accent.copy(alpha = borderAlpha),
+                contentColor = Color.White,
+                shape = CircleShape,
+                modifier = Modifier.size(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(imageVector = icon, contentDescription = null)
+                }
             }
-        }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = transaction.category,
-                style = MaterialTheme.typography.titleSmall
-            )
-            Text(
-                text = transaction.description.ifBlank { "Sem descrição" },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Text(signPrefix(isIncome) + " " + formatCurrency(transaction.amount),
-            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
-            color = valueColor, textAlign = TextAlign.End)
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, "Editar", Modifier.size(16.dp)) }
-            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "Excluir", Modifier.size(16.dp)) }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = transaction.category,
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (isProjected) {
+                        Text(
+                            text = "previsto",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = transaction.description.ifBlank { "Sem descricao" },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = borderAlpha),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = "${if (isIncome) "+" else "-"} ${formatCurrency(transaction.amount)}",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = valueColor.copy(alpha = borderAlpha),
+                    textAlign = TextAlign.End
+                )
+                if (isProjected) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TextButton(
+                            onClick = onConfirmProjection,
+                            contentPadding = ButtonDefaults.TextButtonContentPadding,
+                            modifier = Modifier.padding(top = 2.dp)
+                        ) {
+                            Icon(
+                                Icons.Filled.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Confirmar",
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(start = 4.dp)
+                            )
+                        }
+                        IconButton(onClick = onDelete) {
+                            Icon(Icons.Filled.Delete, "Excluir previsao deste mes", Modifier.size(16.dp))
+                        }
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        IconButton(onClick = onEdit) {
+                            Icon(Icons.Filled.Edit, "Editar", Modifier.size(16.dp))
+                        }
+                        IconButton(onClick = onDelete) {
+                            Icon(Icons.Filled.Delete, "Excluir", Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
         }
     }
 }
-
-private fun signPrefix(isIncome: Boolean): String = if (isIncome) "+" else "-"
 
 private fun categoryIcon(type: TransactionType, category: String): ImageVector {
     val key = category.lowercase().trim()
@@ -136,10 +198,10 @@ private fun categoryIcon(type: TransactionType, category: String): ImageVector {
     }
 }
 
-private fun friendlyDate(timestamp: Long): String {
-    val date = Calendar.getInstance().apply { timeInMillis = timestamp }
-    val today = Calendar.getInstance()
-    val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
+internal fun friendlyDate(timestamp: Long): String {
+    val date = java.util.Calendar.getInstance().apply { timeInMillis = timestamp }
+    val today = java.util.Calendar.getInstance()
+    val yesterday = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, -1) }
     return when {
         dayKey(date) == dayKey(today) -> "Hoje"
         dayKey(date) == dayKey(yesterday) -> "Ontem"
@@ -147,4 +209,5 @@ private fun friendlyDate(timestamp: Long): String {
     }
 }
 
-private fun dayKey(calendar: Calendar): String = "${calendar.get(Calendar.YEAR)}-${calendar.get(Calendar.DAY_OF_YEAR)}"
+private fun dayKey(calendar: java.util.Calendar): String =
+    "${calendar.get(java.util.Calendar.YEAR)}-${calendar.get(java.util.Calendar.DAY_OF_YEAR)}"

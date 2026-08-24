@@ -2,6 +2,7 @@ package br.com.comercio.presentation.ui.features.add
 
 import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.model.TransactionType
+import br.com.comercio.domain.repository.RecurringTransactionRepository
 import br.com.comercio.domain.repository.TransactionRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -39,10 +40,12 @@ class AddTransactionViewModelTest {
     @Test
     fun happyPathPersistsValidTransactionExactlyOnce() = runTest(dispatcher) {
         val repository = mockk<TransactionRepository>()
+        val recurringRepository = mockk<RecurringTransactionRepository>()
         every { repository.observeCategories() } returns flowOf(emptyList())
         coEvery { repository.insert(any()) } returns 1L
+        coEvery { recurringRepository.insert(any()) } returns 1L
 
-        val viewModel = AddTransactionViewModel(repository)
+        val viewModel = AddTransactionViewModel(repository, recurringRepository)
         viewModel.onTypeSelected(TransactionType.INCOME)
         viewModel.onAmountChanged("49,90")
         viewModel.onCategoryChanged("Mercado")
@@ -62,8 +65,9 @@ class AddTransactionViewModelTest {
     @Test
     fun negativeAmountIsRejectedAndNeverPersisted() = runTest(dispatcher) {
         val repository = mockk<TransactionRepository>()
+        val recurringRepository = mockk<RecurringTransactionRepository>()
         every { repository.observeCategories() } returns flowOf(emptyList())
-        val viewModel = AddTransactionViewModel(repository)
+        val viewModel = AddTransactionViewModel(repository, recurringRepository)
 
         viewModel.onAmountChanged("-5")
         viewModel.onCategoryChanged("Categoria")
@@ -79,8 +83,9 @@ class AddTransactionViewModelTest {
     @Test
     fun emptyAmountIsRejected() = runTest(dispatcher) {
         val repository = mockk<TransactionRepository>()
+        val recurringRepository = mockk<RecurringTransactionRepository>()
         every { repository.observeCategories() } returns flowOf(emptyList())
-        val viewModel = AddTransactionViewModel(repository)
+        val viewModel = AddTransactionViewModel(repository, recurringRepository)
 
         viewModel.onAmountChanged("")
         viewModel.onCategoryChanged("c")
@@ -95,8 +100,9 @@ class AddTransactionViewModelTest {
     @Test
     fun blankCategoryIsRejected() = runTest(dispatcher) {
         val repository = mockk<TransactionRepository>()
+        val recurringRepository = mockk<RecurringTransactionRepository>()
         every { repository.observeCategories() } returns flowOf(emptyList())
-        val viewModel = AddTransactionViewModel(repository)
+        val viewModel = AddTransactionViewModel(repository, recurringRepository)
 
         viewModel.onAmountChanged("10")
         viewModel.onCategoryChanged("   ")
@@ -111,9 +117,10 @@ class AddTransactionViewModelTest {
     @Test
     fun blankDescriptionIsAccepted() = runTest(dispatcher) {
         val repository = mockk<TransactionRepository>()
+        val recurringRepository = mockk<RecurringTransactionRepository>()
         every { repository.observeCategories() } returns flowOf(emptyList())
         coEvery { repository.insert(any()) } returns 1L
-        val viewModel = AddTransactionViewModel(repository)
+        val viewModel = AddTransactionViewModel(repository, recurringRepository)
 
         viewModel.onAmountChanged("10")
         viewModel.onCategoryChanged("c")
@@ -130,9 +137,10 @@ class AddTransactionViewModelTest {
     @Test
     fun doubleSubmitPersistsOnlyOnce() = runTest(dispatcher) {
         val repository = mockk<TransactionRepository>()
+        val recurringRepository = mockk<RecurringTransactionRepository>()
         every { repository.observeCategories() } returns flowOf(emptyList())
         coEvery { repository.insert(any()) } returns 1L
-        val viewModel = AddTransactionViewModel(repository)
+        val viewModel = AddTransactionViewModel(repository, recurringRepository)
 
         viewModel.onAmountChanged("10")
         viewModel.onCategoryChanged("c")

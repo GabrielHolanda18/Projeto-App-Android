@@ -26,20 +26,70 @@ import br.com.comercio.presentation.ui.common.formatCurrency
 import java.math.BigDecimal
 
 @Composable
-fun SummaryCards(income: BigDecimal, expense: BigDecimal) {
+fun SummaryCards(data: DashboardData) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        SummaryCard("Entrada", income, IncomeText, Modifier.weight(1f))
-        SummaryCard("Saída", expense, ExpenseText, Modifier.weight(1f))
+        SummaryCard(
+            label = "Entrada",
+            total = data.totalIncome,
+            confirmed = data.income,
+            predicted = data.projectedIncome,
+            color = IncomeText,
+            modifier = Modifier.weight(1f)
+        )
+        SummaryCard(
+            label = "Saída",
+            total = data.totalExpense,
+            confirmed = data.expense,
+            predicted = data.projectedExpense,
+            color = ExpenseText,
+            modifier = Modifier.weight(1f)
+        )
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "Saldo projetado do mês",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            Text(
+                text = formatCurrency(data.projectedNet),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = if (data.projectedNet.signum() >= 0) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    ExpenseText
+                },
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            Text(
+                text = "Inclui ${formatCurrency(data.projectedIncome)} previsto de entradas " +
+                    "e ${formatCurrency(data.projectedExpense)} previsto de saídas",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
     }
 }
 
 @Composable
 private fun SummaryCard(
     label: String,
-    value: BigDecimal,
+    total: BigDecimal,
+    confirmed: BigDecimal,
+    predicted: BigDecimal,
     color: Color,
     modifier: Modifier
 ) {
@@ -65,11 +115,18 @@ private fun SummaryCard(
                 )
             }
             Text(
-                text = formatCurrency(value),
+                text = formatCurrency(total),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = color,
                 modifier = Modifier.padding(top = 8.dp)
+            )
+            Text(
+                text = "${formatCurrency(confirmed)} confirmado + " +
+                    "${formatCurrency(predicted)} previsto",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
             )
         }
     }

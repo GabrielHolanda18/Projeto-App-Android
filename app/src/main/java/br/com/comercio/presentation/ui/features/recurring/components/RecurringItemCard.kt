@@ -13,6 +13,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -28,8 +30,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import br.com.comercio.data.model.RecurringFrequency
 import br.com.comercio.data.model.RecurringTransactionEntity
+import br.com.comercio.data.model.TransactionType
 import br.com.comercio.presentation.theme.IncomeContainer
+import br.com.comercio.presentation.theme.IncomeText
 import br.com.comercio.presentation.theme.OnIncomeContainer
+import br.com.comercio.presentation.theme.ExpenseContainer
+import br.com.comercio.presentation.theme.ExpenseText
+import br.com.comercio.presentation.theme.OnExpenseContainer
 import br.com.comercio.presentation.theme.NeutralSurfaceVariant
 import br.com.comercio.presentation.ui.common.formatCurrency
 
@@ -45,6 +52,12 @@ fun RecurringItemCard(
     val preset = ServicePresets.list.firstOrNull { it.name.equals(item.name, ignoreCase = true) }
     val icon = preset?.icon ?: Icons.Filled.Autorenew
     val iconColor = preset?.brandColor ?: MaterialTheme.colorScheme.primary
+    val isIncome = item.type == TransactionType.INCOME
+    val valueColor = if (isIncome) IncomeText else ExpenseText
+    val valueContainer = if (isIncome) IncomeContainer else ExpenseContainer
+    val valueContentColor = if (isIncome) OnIncomeContainer else OnExpenseContainer
+    val valueIcon = if (isIncome) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown
+    val typeLabel = if (isIncome) "Entrada" else "Saída"
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
@@ -69,7 +82,32 @@ fun RecurringItemCard(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(item.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(formatCurrency(item.amount), style = MaterialTheme.typography.bodyLarge)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        color = valueContainer,
+                        contentColor = valueContentColor,
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(valueIcon, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Text(
+                                text = typeLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(start = 2.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = "${if (isIncome) "+" else "−"} ${formatCurrency(item.amount)}",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = valueColor,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
                 Text(scheduleLabel(item), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(item.category, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

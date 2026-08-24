@@ -73,8 +73,8 @@ private fun DashboardContent(
             selectedIndex = selectedIndex,
             onPeriodSelected = onPeriodSelected
         )
-        SummaryCards(income = data.income, expense = data.expense)
-        DonutChart(net = data.net, slices = reachSlices(data.income, data.expense))
+        SummaryCards(data = data)
+        DonutChart(net = data.projectedNet, slices = reachSlices(data.totalIncome, data.totalExpense))
         TopExpensesList(
             categories = data.slices.mapIndexed { index, slice ->
                 CategoryTotal(slice.categoryKey, slice.value) to

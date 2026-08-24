@@ -11,6 +11,10 @@ data class DashboardSlice(
 data class DashboardData(
     val income: BigDecimal,
     val expense: BigDecimal,
-    val net: BigDecimal,
+    val projectedIncome: BigDecimal,
+    val projectedExpense: BigDecimal,
+    val totalIncome: BigDecimal,
+    val totalExpense: BigDecimal,
+    val projectedNet: BigDecimal,
     val slices: List<DashboardSlice>
 )

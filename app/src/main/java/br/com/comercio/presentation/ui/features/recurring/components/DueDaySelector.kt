@@ -36,7 +36,8 @@ fun DueDaySelector(
     dueMonth: Int?,
     onDueDayChanged: (Int) -> Unit,
     onDueMonthChanged: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    errorMessage: String? = null
 ) {
     when (frequency) {
         RecurringFrequency.MONTHLY -> {
@@ -59,6 +60,7 @@ fun DueDaySelector(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                ErrorMessage(errorMessage)
             }
         }
         RecurringFrequency.ANNUAL -> {
@@ -110,6 +112,7 @@ fun DueDaySelector(
                         )
                     }
                 }
+                ErrorMessage(errorMessage)
             }
         }
         RecurringFrequency.WEEKLY -> {
@@ -131,7 +134,19 @@ fun DueDaySelector(
                         }
                     }
                 }
+                ErrorMessage(errorMessage)
             }
         }
+    }
+}
+
+@Composable
+private fun ErrorMessage(message: String?) {
+    if (message != null) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error
+        )
     }
 }

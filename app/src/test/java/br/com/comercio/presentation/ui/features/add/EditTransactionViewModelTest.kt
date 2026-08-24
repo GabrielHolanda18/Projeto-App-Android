@@ -2,6 +2,8 @@ package br.com.comercio.presentation.ui.features.add
 
 import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.model.TransactionType
+import br.com.comercio.data.model.RecurringTransactionEntity
+import br.com.comercio.domain.repository.RecurringTransactionRepository
 import br.com.comercio.domain.repository.TransactionRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -41,6 +43,7 @@ class EditTransactionViewModelTest {
     @Test
     fun editUpdatesExistingTransactionWithoutChangingIdentity() = runTest(dispatcher) {
         val repository = mockk<TransactionRepository>()
+        val recurringRepository = mockk<RecurringTransactionRepository>()
         every { repository.observeCategories() } returns flowOf(emptyList())
         val existing = TransactionEntity.create(
             type = TransactionType.EXPENSE,
@@ -51,7 +54,7 @@ class EditTransactionViewModelTest {
         )
         coEvery { repository.getById(existing.id) } returns existing
         coEvery { repository.update(any()) } just Runs
-        val viewModel = AddTransactionViewModel(repository)
+        val viewModel = AddTransactionViewModel(repository, recurringRepository)
 
         viewModel.loadForEdit(existing.id)
         advanceUntilIdle()
@@ -73,9 +76,10 @@ class EditTransactionViewModelTest {
     @Test
     fun missingEditIsNeverInserted() = runTest(dispatcher) {
         val repository = mockk<TransactionRepository>()
+        val recurringRepository = mockk<RecurringTransactionRepository>()
         every { repository.observeCategories() } returns flowOf(emptyList())
         coEvery { repository.getById("missing") } returns null
-        val viewModel = AddTransactionViewModel(repository)
+        val viewModel = AddTransactionViewModel(repository, recurringRepository)
 
         viewModel.loadForEdit("missing")
         advanceUntilIdle()
@@ -87,5 +91,41 @@ class EditTransactionViewModelTest {
         coVerify(exactly = 0) { repository.insert(any()) }
         coVerify(exactly = 0) { repository.update(any()) }
         assertTrue(viewModel.uiState.value is AddTransactionUiState.SaveError)
+    }
+
+    @Test
+    fun enablingRecurrenceDuringEditUpdatesExistingTransactionAndCreatesTemplate() = runTest(dispatcher) {
+        val repository = mockk<TransactionRepository>()
+        val recurringRepository = mockk<RecurringTransactionRepository>()
+        every { repository.observeCategories() } returns flowOf(emptyList())
+        val existing = TransactionEntity.create(
+            type = TransactionType.EXPENSE,
+            amount = BigDecimal("28.00"),
+            category = "Despesa",
+            timestamp = 123L,
+            description = "Conta"
+        )
+        coEvery { repository.getById(existing.id) } returns existing
+        coEvery { recurringRepository.updateTransactionAndInsertTemplate(any(), any()) } just Runs
+        val viewModel = AddTransactionViewModel(repository, recurringRepository)
+
+        viewModel.loadForEdit(existing.id)
+        advanceUntilIdle()
+        viewModel.onRecurringChanged(true)
+        viewModel.submit()
+        advanceUntilIdle()
+
+        val capturedTransaction = slot<TransactionEntity>()
+        val capturedTemplate = slot<RecurringTransactionEntity>()
+        coVerify(exactly = 1) {
+            recurringRepository.updateTransactionAndInsertTemplate(
+                capture(capturedTransaction),
+                capture(capturedTemplate)
+            )
+        }
+        coVerify(exactly = 0) { recurringRepository.insertTransactionAndTemplate(any(), any()) }
+        assertEquals(existing.id, capturedTransaction.captured.id)
+        assertTrue(capturedTransaction.captured.recurringTransactionId == capturedTemplate.captured.id)
+        assertTrue(viewModel.uiState.value is AddTransactionUiState.Saved)
     }
 }

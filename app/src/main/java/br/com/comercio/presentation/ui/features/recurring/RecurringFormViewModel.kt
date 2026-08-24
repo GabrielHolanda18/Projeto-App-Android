@@ -37,9 +37,9 @@ class RecurringFormViewModel(
         categorySuggestions.observe(viewModelScope)
     }
 
-    fun onNameChanged(value: String) { _formState.update { it.copy(name = value) } }
-    fun onAmountChanged(value: String) { _formState.update { it.copy(amountText = value) } }
-    fun onCategoryChanged(value: String) { _formState.update { it.copy(category = value) } }
+    fun onNameChanged(value: String) { _formState.update { it.copy(name = value.take(100)) } }
+    fun onAmountChanged(value: String) { _formState.update { it.copy(amountText = value.take(24)) } }
+    fun onCategoryChanged(value: String) { _formState.update { it.copy(category = value.take(60)) } }
     fun addCategory(value: String) {
         categorySuggestions.add(value)?.let { onCategoryChanged(it) }
     }

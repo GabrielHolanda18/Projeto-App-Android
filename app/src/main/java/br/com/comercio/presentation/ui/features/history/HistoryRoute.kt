@@ -19,6 +19,7 @@ fun HistoryRoute(
     viewModel: HistoryViewModel = viewModel(factory = HistoryViewModel.Factory)
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val selectedPeriod by viewModel.selectedPeriod.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(uiState) {
@@ -27,18 +28,27 @@ fun HistoryRoute(
 
     HistoryScreen(
         uiState = uiState,
+        selectedPeriod = selectedPeriod,
+        onPeriodSelected = { viewModel.selectPeriod(it) },
         onEditTransaction = { id -> navController.navigate("add?editId=$id") },
-        onDeleteTransaction = { transaction ->
+        onDeleteTransaction = { item ->
+            scope.launch {
+                viewModel.deleteItem(item)
+                snackbarHostState.showSnackbar(
+                    if (item.isProjected) "Previsão removida deste mês"
+                    else "Lançamento excluído"
+                )
+            }
+        },
+        onConfirmProjection = { item ->
             scope.launch {
                 try {
-                    viewModel.deleteById(transaction.id)
-                    snackbarHostState.showSnackbar("Lançamento excluído")
+                    viewModel.confirmProjection(item)
+                    snackbarHostState.showSnackbar("Pagamento confirmado")
                 } catch (e: CancellationException) {
                     throw e
                 } catch (cause: Exception) {
-                    snackbarHostState.showSnackbar(
-                        cause.message ?: "Falha ao excluir o lançamento."
-                    )
+                    snackbarHostState.showSnackbar(cause.message ?: "Falha ao confirmar pagamento.")
                 }
             }
         }

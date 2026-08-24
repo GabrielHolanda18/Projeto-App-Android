@@ -6,13 +6,17 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import br.com.comercio.data.local.database.dao.CategoryTotal
+import br.com.comercio.data.model.TransactionType
 import br.com.comercio.data.repository.RepositoryProvider
+import br.com.comercio.domain.model.TransactionListItem
+import br.com.comercio.domain.repository.RecurringTransactionRepository
 import br.com.comercio.domain.repository.TransactionRepository
 import br.com.comercio.presentation.ui.common.MonthPeriod
 import br.com.comercio.presentation.ui.common.UiState
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.Calendar
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,11 +30,11 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.Dispatchers
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DashboardViewModel(
-    private val repository: TransactionRepository
+    private val repository: TransactionRepository,
+    private val recurringRepository: RecurringTransactionRepository
 ) : ViewModel() {
 
     private val referenceMillis = System.currentTimeMillis()
@@ -40,18 +44,23 @@ class DashboardViewModel(
 
     val uiState: StateFlow<UiState<DashboardData>> =
         _selectedPeriod.flatMapLatest { period ->
-            val start = periodBounds(period).first
-            val end = periodBounds(period).second
-            combine(
-                observeTotalsFor(period, start, end),
-                repository.observeExpensesByCategory(start, end)
-            ) { totals, categories ->
-                DashboardData(
-                    income = totals.first,
-                    expense = totals.second,
-                    net = totals.third,
-                    slices = buildSlices(categories)
-                )
+            if (period == MonthPeriod.GERAL) {
+                val start = periodBounds(period).first
+                val end = periodBounds(period).second
+                combine(
+                    observeTotalsFor(period, start, end),
+                    repository.observeExpensesByCategory(start, end)
+                ) { totals, categories ->
+                    buildDashboardData(
+                        confirmedIncome = totals.first,
+                        confirmedExpense = totals.second,
+                        categories = categories
+                    )
+                }
+            } else {
+                val (start, end) = periodBounds(period)
+                repository.observeMonthRows(start, end)
+                    .map { rows -> buildDashboardData(rows) }
             }
         }
             .map<DashboardData, UiState<DashboardData>> { UiState.Success(it) }
@@ -59,6 +68,60 @@ class DashboardViewModel(
             .distinctUntilChanged()
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
+
+    private fun buildDashboardData(rows: List<TransactionListItem>): DashboardData {
+        var income = BigDecimal.ZERO
+        var expense = BigDecimal.ZERO
+        var projectedIncome = BigDecimal.ZERO
+        var projectedExpense = BigDecimal.ZERO
+        val byCategory = linkedMapOf<String, BigDecimal>()
+
+        rows.forEach { row ->
+            val amount = row.transaction.amount
+            when (row.transaction.type) {
+                TransactionType.INCOME -> {
+                    if (row.isProjected) projectedIncome += amount else income += amount
+                }
+                TransactionType.EXPENSE -> {
+                    if (row.isProjected) projectedExpense += amount else expense += amount
+                    byCategory[row.transaction.category] =
+                        (byCategory[row.transaction.category] ?: BigDecimal.ZERO) + amount
+                }
+            }
+        }
+
+        val totalIncome = income + projectedIncome
+        val totalExpense = expense + projectedExpense
+        val slices = buildSlices(
+            byCategory.map { (key, total) -> CategoryTotal(key, total) }
+        )
+
+        return DashboardData(
+            income = income,
+            expense = expense,
+            projectedIncome = projectedIncome,
+            projectedExpense = projectedExpense,
+            totalIncome = totalIncome,
+            totalExpense = totalExpense,
+            projectedNet = totalIncome - totalExpense,
+            slices = slices
+        )
+    }
+
+    private fun buildDashboardData(
+        confirmedIncome: BigDecimal,
+        confirmedExpense: BigDecimal,
+        categories: List<CategoryTotal>
+    ): DashboardData = DashboardData(
+        income = confirmedIncome,
+        expense = confirmedExpense,
+        projectedIncome = BigDecimal.ZERO,
+        projectedExpense = BigDecimal.ZERO,
+        totalIncome = confirmedIncome,
+        totalExpense = confirmedExpense,
+        projectedNet = confirmedIncome - confirmedExpense,
+        slices = buildSlices(categories)
+    )
 
     private fun observeTotalsFor(
         period: MonthPeriod,
@@ -114,7 +177,10 @@ class DashboardViewModel(
                 val context = checkNotNull(
                     this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]
                 ) { "Application não disponível" }
-                DashboardViewModel(RepositoryProvider.provideTransactionRepository(context))
+                DashboardViewModel(
+                    repository = RepositoryProvider.provideTransactionRepository(context),
+                    recurringRepository = RepositoryProvider.provideRecurringTransactionRepository(context)
+                )
             }
         }
     }

@@ -32,7 +32,6 @@ import br.com.comercio.presentation.ui.features.add.AddTransactionRoute
 import br.com.comercio.presentation.ui.features.dashboard.DashboardRoute
 import br.com.comercio.presentation.ui.features.establishment.EstablishmentRoute
 import br.com.comercio.presentation.ui.features.history.HistoryRoute
-import br.com.comercio.presentation.ui.features.recurring.RecurringFormRoute
 import br.com.comercio.presentation.ui.features.recurring.RecurringRoute
 
 @Composable
@@ -80,12 +79,16 @@ fun ComercioApp() {
                         NavigationBarItem(
                             selected = selected,
                             onClick = {
-                                navController.navigate(destination.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
+                                if (destination == Destination.DASHBOARD && currentRoute == RECURRING_ROUTE) {
+                                    navController.popBackStack()
+                                } else {
+                                    navController.navigate(destination.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
                                     }
-                                    launchSingleTop = true
-                                    restoreState = true
                                 }
                             },
                             icon = {
@@ -128,15 +131,7 @@ fun ComercioApp() {
             }
             composable(RECURRING_ROUTE) {
                 RecurringRoute(
-                    snackbarHostState = snackbarHostState,
-                    onAddNew = { navController.navigate("recurring_form") },
-                    onNavigateBack = { navController.popBackStack() }
-                )
-            }
-            composable("recurring_form") {
-                RecurringFormRoute(
-                    snackbarHostState = snackbarHostState,
-                    onNavigateBack = { navController.popBackStack() }
+                    snackbarHostState = snackbarHostState
                 )
             }
         }
