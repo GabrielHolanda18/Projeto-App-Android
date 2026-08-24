@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -22,8 +24,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import br.com.comercio.data.model.RecurringFrequency
@@ -35,8 +41,9 @@ import br.com.comercio.presentation.ui.features.add.TransactionTypeSelector
 import br.com.comercio.presentation.ui.features.recurring.components.DueDaySelector
 import br.com.comercio.presentation.ui.features.recurring.components.RecurringFrequencySelector
 import br.com.comercio.presentation.ui.features.recurring.components.ServicePreset
-import br.com.comercio.presentation.ui.features.recurring.components.ServicePresetGrid
+import br.com.comercio.presentation.ui.features.recurring.components.ServicePresetRow
 import br.com.comercio.presentation.ui.features.recurring.components.ServicePresets
+import kotlinx.coroutines.launch
 
 @Composable
 fun RecurringFormScreen(
@@ -53,11 +60,17 @@ fun RecurringFormScreen(
     onDueMonthChanged: (Int) -> Unit,
     onCreateInitialOccurrenceChanged: (Boolean) -> Unit,
     onPresetSelected: (ServicePreset) -> Unit,
+    onCustomPresetSelected: (TransactionType) -> Unit,
     onSubmit: () -> Unit,
     onEditStartSelected: (RecurringEditStart) -> Unit
 ) {
     val saving = uiState is RecurringUiState.Saving
     val editing = formState.editingId != null
+    val scope = rememberCoroutineScope()
+    val nameFocusRequester = remember { FocusRequester() }
+    val valueFocusRequester = remember { FocusRequester() }
+    val nameBringIntoViewRequester = remember { BringIntoViewRequester() }
+    val valueBringIntoViewRequester = remember { BringIntoViewRequester() }
 
     Column(
         modifier = Modifier
@@ -77,23 +90,48 @@ fun RecurringFormScreen(
                 style = MaterialTheme.typography.headlineSmall
             )
 
-            Text("Entradas comuns", style = MaterialTheme.typography.labelLarge)
-            ServicePresetGrid(
-                presets = ServicePresets.income,
-                onPresetSelected = onPresetSelected
+            TransactionTypeSelector(
+                selected = formState.type,
+                onSelect = onTypeChanged,
+                enabled = !saving
             )
 
-            Text("Saídas comuns", style = MaterialTheme.typography.labelLarge)
-            ServicePresetGrid(
-                presets = ServicePresets.expenses,
-                onPresetSelected = onPresetSelected
+            Text("Sugestões rápidas", style = MaterialTheme.typography.labelLarge)
+            Text(
+                "Deslize para ver mais opções ou escolha Personalizado.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            ServicePresetRow(
+                presets = if (formState.type == TransactionType.INCOME) {
+                    ServicePresets.income
+                } else {
+                    ServicePresets.expenses
+                },
+                onPresetSelected = { preset ->
+                    onPresetSelected(preset)
+                    scope.launch {
+                        valueBringIntoViewRequester.bringIntoView()
+                        valueFocusRequester.requestFocus()
+                    }
+                },
+                onCustomSelected = {
+                    onCustomPresetSelected(formState.type)
+                    scope.launch {
+                        nameBringIntoViewRequester.bringIntoView()
+                        nameFocusRequester.requestFocus()
+                    }
+                }
             )
 
             FormTextField(
                 value = formState.name,
                 onValueChange = onNameChanged,
                 label = "Nome da recorrência",
-                leadingIcon = Icons.Filled.Business
+                leadingIcon = Icons.Filled.Business,
+                modifier = Modifier
+                    .bringIntoViewRequester(nameBringIntoViewRequester)
+                    .focusRequester(nameFocusRequester)
             )
 
             FormTextField(
@@ -101,7 +139,10 @@ fun RecurringFormScreen(
                 onValueChange = onAmountChanged,
                 label = "Valor",
                 keyboardType = KeyboardType.Decimal,
-                prefixText = "R$"
+                prefixText = "R$",
+                modifier = Modifier
+                    .bringIntoViewRequester(valueBringIntoViewRequester)
+                    .focusRequester(valueFocusRequester)
             )
 
             CategoryDropdown(
@@ -110,15 +151,6 @@ fun RecurringFormScreen(
                 categories = categories,
                 onAddCategory = onAddCategory
             )
-
-            Column {
-                Text("Tipo", style = MaterialTheme.typography.labelLarge)
-                TransactionTypeSelector(
-                    selected = formState.type,
-                    onSelect = onTypeChanged,
-                    enabled = !saving
-                )
-            }
 
             RecurringFrequencySelector(
                 selected = formState.frequency,

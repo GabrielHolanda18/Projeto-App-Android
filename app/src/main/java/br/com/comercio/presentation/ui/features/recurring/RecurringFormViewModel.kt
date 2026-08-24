@@ -80,6 +80,16 @@ class RecurringFormViewModel(
         }
     }
 
+    fun onCustomPresetSelected(type: TransactionType) {
+        _formState.update {
+            it.copy(
+                name = "",
+                category = "",
+                type = type
+            )
+        }
+    }
+
     fun loadForEdit(id: String) {
         viewModelScope.launch {
             try {

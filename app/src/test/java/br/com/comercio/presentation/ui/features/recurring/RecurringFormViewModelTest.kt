@@ -156,6 +156,23 @@ class RecurringFormViewModelTest {
         assertEquals("811,00", viewModel.formState.value.amountText)
     }
 
+    @Test
+    fun selectingCustomPresetClearsPreviousPresetFields() {
+        val repository = mockk<RecurringTransactionRepository>()
+        val transactionRepository = mockk<TransactionRepository>()
+        every { transactionRepository.observeCategories() } returns flowOf(emptyList())
+        val viewModel = RecurringFormViewModel(repository, transactionRepository)
+
+        viewModel.onPresetSelected(ServicePresets.expenses.first { it.name == "Netflix" })
+        viewModel.onAmountChanged("49,90")
+        viewModel.onCustomPresetSelected(TransactionType.EXPENSE)
+
+        assertEquals("", viewModel.formState.value.name)
+        assertEquals("", viewModel.formState.value.category)
+        assertEquals("49,90", viewModel.formState.value.amountText)
+        assertEquals(TransactionType.EXPENSE, viewModel.formState.value.type)
+    }
+
     private fun fillForm(viewModel: RecurringFormViewModel) {
         viewModel.onNameChanged("Plano de celular")
         viewModel.onAmountChanged("39,90")
