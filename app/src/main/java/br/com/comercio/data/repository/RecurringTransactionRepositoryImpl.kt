@@ -253,11 +253,16 @@ class RecurringTransactionRepositoryImpl(
         versions: List<RecurringTransactionVersionEntity>
     ): List<RecurringTransactionEntity> {
         val now = System.currentTimeMillis()
+        val currentVersions = versions
+            .groupBy { it.recurringId }
+            .mapValues { (_, recurringVersions) ->
+                recurringVersions
+                    .asSequence()
+                    .filter { it.effectiveAt <= now }
+                    .maxByOrNull { it.effectiveAt }
+            }
         return templates.map { template ->
-            versions
-                .asSequence()
-                .filter { it.recurringId == template.id && it.effectiveAt <= now }
-                .maxByOrNull { it.effectiveAt }
+            currentVersions[template.id]
                 ?.asRecurring(template)
                 ?: template
         }

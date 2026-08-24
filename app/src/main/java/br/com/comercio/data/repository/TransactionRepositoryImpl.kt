@@ -86,6 +86,7 @@ class TransactionRepositoryImpl(
             recurringExclusionDao.observeAll(),
             recurringVersionDao.observeAll()
         ) { realTransactions, recurring, exclusions, versions ->
+            val versionsByRecurringId = versions.groupBy { it.recurringId }
             val today = Calendar.getInstance()
             val excluded = exclusions.mapTo(mutableSetOf()) {
                 "${it.recurringId}|${it.periodKey}"
@@ -98,7 +99,7 @@ class TransactionRepositoryImpl(
             val projectedRows = recurring.flatMap { rec ->
                 RecurringProjection.project(
                     recurring = rec,
-                    versions = versions,
+                    versions = versionsByRecurringId[rec.id].orEmpty(),
                     start = start,
                     end = end,
                     today = today,
