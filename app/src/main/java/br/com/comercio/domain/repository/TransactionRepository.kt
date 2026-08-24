@@ -5,6 +5,7 @@ import br.com.comercio.data.local.database.dao.PeriodSummary
 import br.com.comercio.data.local.database.dao.PeriodTotals
 import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.model.TransactionType
+import br.com.comercio.domain.model.TransactionListItem
 import java.math.BigDecimal
 import kotlinx.coroutines.flow.Flow
 
@@ -29,6 +30,8 @@ interface TransactionRepository {
     fun observeNetBalance(): Flow<BigDecimal>
 
     fun observeExpensesByCategory(start: Long, end: Long): Flow<List<CategoryTotal>>
+
+    fun observeMonthRows(start: Long, end: Long): Flow<List<TransactionListItem>>
 
     suspend fun getById(id: String): TransactionEntity?
 

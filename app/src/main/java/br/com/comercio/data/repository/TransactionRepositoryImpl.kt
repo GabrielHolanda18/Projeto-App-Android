@@ -3,23 +3,32 @@ package br.com.comercio.data.repository
 import br.com.comercio.data.local.database.dao.CategoryTotal
 import br.com.comercio.data.local.database.dao.PeriodSummary
 import br.com.comercio.data.local.database.dao.PeriodTotals
+import br.com.comercio.data.local.database.dao.RecurringExclusionDao
+import br.com.comercio.data.local.database.dao.RecurringTransactionDao
 import br.com.comercio.data.local.database.dao.TransactionDao
 import br.com.comercio.data.local.database.dao.TransactionReportDao
 import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.model.TransactionType
+import br.com.comercio.domain.model.TransactionListItem
+import br.com.comercio.domain.recurring.RecurringProjection
 import br.com.comercio.domain.repository.TransactionRepository
 import java.math.BigDecimal
+import java.util.Calendar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TransactionRepositoryImpl(
     private val transactionDao: TransactionDao,
-    private val transactionReportDao: TransactionReportDao
+    private val transactionReportDao: TransactionReportDao,
+    private val recurringDao: RecurringTransactionDao,
+    private val recurringExclusionDao: RecurringExclusionDao
 ) : TransactionRepository {
 
     private val invalidation = TransactionInvalidation.flow
@@ -65,6 +74,24 @@ class TransactionRepositoryImpl(
     override fun observeExpensesByCategory(start: Long, end: Long): Flow<List<CategoryTotal>> =
         invalidation.flatMapLatest {
             flow { emit(transactionReportDao.expensesByCategory(start, end)) }
+        }.flowOn(Dispatchers.Default)
+
+    override fun observeMonthRows(start: Long, end: Long): Flow<List<TransactionListItem>> =
+        combine(
+            transactionDao.observeBetween(start, end),
+            recurringDao.observeActive(),
+            recurringExclusionDao.observeAll()
+        ) { realTransactions, recurring, exclusions ->
+            val today = Calendar.getInstance()
+            val excluded = exclusions.mapTo(mutableSetOf()) {
+                "${it.recurringId}|${it.periodKey}"
+            }
+            val realRows = realTransactions.map { TransactionListItem(it, isProjected = false) }
+            val projectedRows = recurring.flatMap { rec ->
+                RecurringProjection.project(rec, start, end, today, excluded)
+                    .map { projected -> TransactionListItem(projected, isProjected = true, rec.id) }
+            }
+            (realRows + projectedRows).sortedByDescending { it.transaction.timestamp }
         }.flowOn(Dispatchers.Default)
 
     override suspend fun getById(id: String): TransactionEntity? = transactionDao.getById(id)

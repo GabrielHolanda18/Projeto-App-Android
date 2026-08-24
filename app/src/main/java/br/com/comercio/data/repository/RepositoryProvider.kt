@@ -16,7 +16,9 @@ object RepositoryProvider {
         val database = AppDatabase.getInstance(context.applicationContext)
         return TransactionRepositoryImpl(
             transactionDao = database.transactionDao(),
-            transactionReportDao = database.transactionReportDao()
+            transactionReportDao = database.transactionReportDao(),
+            recurringDao = database.recurringTransactionDao(),
+            recurringExclusionDao = database.recurringExclusionDao()
         )
     }
 
@@ -25,6 +27,7 @@ object RepositoryProvider {
         return RecurringTransactionRepositoryImpl(
             recurringDao = database.recurringTransactionDao(),
             transactionDao = database.transactionDao(),
+            exclusionDao = database.recurringExclusionDao(),
             database = database
         )
     }

@@ -16,24 +16,31 @@ class RecurringTransactionWorker(
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
-            val recurringRepo = RepositoryProvider.provideRecurringTransactionRepository(applicationContext)
+            val recurringRepo =
+                RepositoryProvider.provideRecurringTransactionRepository(applicationContext)
 
             val today = Calendar.getInstance()
-            recurringRepo.getActive().forEach { recurring ->
+            val dayOfMonth = today.get(Calendar.DAY_OF_MONTH)
+            val dayOfWeek = today.get(Calendar.DAY_OF_WEEK)
+
+            val dueSubscriptions = recurringRepo.getActiveDue(dayOfMonth, dayOfWeek)
+
+            dueSubscriptions.forEach { recurring ->
                 val periodKey = RecurringDueDate.periodKeyFor(recurring.frequency, today)
                 if (recurring.lastProcessedPeriodKey == periodKey) return@forEach
-                if (!RecurringDueDate.isDueToday(recurring, today)) {
-                    return@forEach
-                }
-
+                if (!RecurringDueDate.isDueToday(recurring, today)) return@forEach
                 recurringRepo.processDue(recurring.id, periodKey, System.currentTimeMillis())
             }
+
             Result.success()
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            Result.retry()
+        } catch (e: Exception) {
+            if (runAttemptCount >= 3 || e is IllegalArgumentException || e is SecurityException) {
+                Result.failure()
+            } else {
+                Result.retry()
+            }
         }
     }
-
 }
