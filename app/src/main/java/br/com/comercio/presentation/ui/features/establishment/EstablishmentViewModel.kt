@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import br.com.comercio.data.repository.RepositoryProvider
+import br.com.comercio.domain.repository.AppSecurityRepository
 import br.com.comercio.domain.repository.EstablishmentRepository
 import br.com.comercio.presentation.ui.common.UserErrorMessage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,15 +14,40 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 class EstablishmentViewModel(
-    private val repository: EstablishmentRepository
+    private val repository: EstablishmentRepository,
+    private val securityRepository: AppSecurityRepository
 ) : ViewModel() {
 
     private val _uiState: MutableStateFlow<EstablishmentUiState> =
-        MutableStateFlow(EstablishmentUiState(input = repository.read().orEmpty()))
+        MutableStateFlow(
+            EstablishmentUiState(
+                input = repository.read().orEmpty(),
+                protectionEnabled = securityRepository.isProtectionEnabled()
+            )
+        )
     val uiState: StateFlow<EstablishmentUiState> = _uiState.asStateFlow()
 
     fun onNameChange(value: String) {
         _uiState.update { it.copy(input = value, error = null) }
+    }
+
+    fun onProtectionChanged(enabled: Boolean) {
+        if (_uiState.value.protectionEnabled == enabled) return
+
+        securityRepository.setProtectionEnabled(enabled)
+            .onSuccess {
+                _uiState.update { it.copy(protectionEnabled = enabled, error = null) }
+            }
+            .onFailure { cause ->
+                _uiState.update {
+                    it.copy(
+                        error = UserErrorMessage.from(
+                            cause,
+                            "Não foi possível alterar a proteção do aplicativo."
+                        )
+                    )
+                }
+            }
     }
 
     fun onSave() {
@@ -65,7 +91,10 @@ class EstablishmentViewModel(
                 val context = checkNotNull(this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]) {
                     "Application não disponível"
                 }
-                EstablishmentViewModel(RepositoryProvider.provideEstablishmentRepository(context))
+                EstablishmentViewModel(
+                    repository = RepositoryProvider.provideEstablishmentRepository(context),
+                    securityRepository = RepositoryProvider.provideAppSecurityRepository(context)
+                )
             }
         }
     }

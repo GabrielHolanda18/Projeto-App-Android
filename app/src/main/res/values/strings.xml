@@ -4,7 +4,7 @@
     <string name="nav_dashboard">Início</string>
     <string name="nav_add">Adicionar</string>
     <string name="nav_history">Histórico</string>
-    <string name="nav_establishment">Meu Negócio</string>
+    <string name="nav_establishment">Configurações</string>
     <string name="nav_recurring">Recorrências</string>
     <string name="recurring_title">Assinaturas e Recorrências</string>
     <string name="recurring_add">Nova recorrência</string>

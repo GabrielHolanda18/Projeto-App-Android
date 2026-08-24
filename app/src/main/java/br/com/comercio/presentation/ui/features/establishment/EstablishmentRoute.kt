@@ -30,6 +30,7 @@ fun EstablishmentRoute(
     EstablishmentScreen(
         uiState = uiState,
         onNameChange = viewModel::onNameChange,
-        onSave = viewModel::onSave
+        onSave = viewModel::onSave,
+        onProtectionChanged = viewModel::onProtectionChanged
     )
 }
