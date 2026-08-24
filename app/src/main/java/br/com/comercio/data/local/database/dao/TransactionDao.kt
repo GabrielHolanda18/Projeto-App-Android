@@ -52,6 +52,12 @@ abstract class TransactionDao {
     @Query("SELECT COUNT(*) FROM transactions WHERE id = :id")
     abstract suspend fun exists(id: String): Int
 
+    @Query(
+        "SELECT COUNT(*) FROM transactions " +
+            "WHERE recurringTransactionId = :recurringId AND recurringPeriodKey = :periodKey"
+    )
+    abstract suspend fun existsForRecurringPeriod(recurringId: String, periodKey: String): Int
+
     @Transaction
     open suspend fun applyBatch(transactions: List<TransactionEntity>) {
         transactions.forEach { insertOrReplace(it) }

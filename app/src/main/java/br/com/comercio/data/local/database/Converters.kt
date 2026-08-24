@@ -15,10 +15,13 @@ class Converters {
         value?.let(TransactionType::valueOf)
 
     @TypeConverter
-    fun bigDecimalToString(value: BigDecimal?): String? = value?.toPlainString()
+    fun bigDecimalToCents(value: BigDecimal?): Long? = value?.let {
+        require(it.scale() <= 2) { "Valor monetário deve ter no máximo duas casas decimais." }
+        it.movePointRight(2).longValueExact()
+    }
 
     @TypeConverter
-    fun stringToBigDecimal(value: String?): BigDecimal? = value?.toBigDecimal()
+    fun centsToBigDecimal(value: Long?): BigDecimal? = value?.let { BigDecimal.valueOf(it, 2) }
 
     @TypeConverter
     fun recurringFrequencyToString(value: RecurringFrequency?): String? = value?.name

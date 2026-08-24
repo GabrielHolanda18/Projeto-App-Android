@@ -11,9 +11,9 @@ interface TransactionReportDao {
         """
         SELECT
             strftime('%Y-%m-%d', timestamp / 1000, 'unixepoch', 'localtime') AS periodKey,
-            printf('%.2f', COALESCE(SUM(CASE WHEN type = 'INCOME' THEN CAST(amount AS REAL) ELSE 0 END), 0)) AS totalIncome,
-            printf('%.2f', COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN CAST(amount AS REAL) ELSE 0 END), 0)) AS totalExpense,
-            printf('%.2f', COALESCE(SUM(CASE WHEN type = 'INCOME' THEN CAST(amount AS REAL) ELSE -CAST(amount AS REAL) END), 0)) AS net
+            COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE 0 END), 0) AS totalIncome,
+            COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN amount ELSE 0 END), 0) AS totalExpense,
+            COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE -amount END), 0) AS net
         FROM transactions
         WHERE timestamp >= :startInclusive AND timestamp < :endExclusive
         GROUP BY periodKey
@@ -26,9 +26,9 @@ interface TransactionReportDao {
         """
         SELECT
             strftime('%G-%V', timestamp / 1000, 'unixepoch', 'localtime') AS periodKey,
-            printf('%.2f', COALESCE(SUM(CASE WHEN type = 'INCOME' THEN CAST(amount AS REAL) ELSE 0 END), 0)) AS totalIncome,
-            printf('%.2f', COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN CAST(amount AS REAL) ELSE 0 END), 0)) AS totalExpense,
-            printf('%.2f', COALESCE(SUM(CASE WHEN type = 'INCOME' THEN CAST(amount AS REAL) ELSE -CAST(amount AS REAL) END), 0)) AS net
+            COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE 0 END), 0) AS totalIncome,
+            COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN amount ELSE 0 END), 0) AS totalExpense,
+            COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE -amount END), 0) AS net
         FROM transactions
         WHERE timestamp >= :startInclusive AND timestamp < :endExclusive
         GROUP BY periodKey
@@ -41,9 +41,9 @@ interface TransactionReportDao {
         """
         SELECT
             strftime('%Y-%m', timestamp / 1000, 'unixepoch', 'localtime') AS periodKey,
-            printf('%.2f', COALESCE(SUM(CASE WHEN type = 'INCOME' THEN CAST(amount AS REAL) ELSE 0 END), 0)) AS totalIncome,
-            printf('%.2f', COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN CAST(amount AS REAL) ELSE 0 END), 0)) AS totalExpense,
-            printf('%.2f', COALESCE(SUM(CASE WHEN type = 'INCOME' THEN CAST(amount AS REAL) ELSE -CAST(amount AS REAL) END), 0)) AS net
+            COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE 0 END), 0) AS totalIncome,
+            COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN amount ELSE 0 END), 0) AS totalExpense,
+            COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE -amount END), 0) AS net
         FROM transactions
         WHERE timestamp >= :startInclusive AND timestamp < :endExclusive
         GROUP BY periodKey
@@ -56,9 +56,9 @@ interface TransactionReportDao {
         """
         SELECT
             strftime('%Y', timestamp / 1000, 'unixepoch', 'localtime') AS periodKey,
-            printf('%.2f', COALESCE(SUM(CASE WHEN type = 'INCOME' THEN CAST(amount AS REAL) ELSE 0 END), 0)) AS totalIncome,
-            printf('%.2f', COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN CAST(amount AS REAL) ELSE 0 END), 0)) AS totalExpense,
-            printf('%.2f', COALESCE(SUM(CASE WHEN type = 'INCOME' THEN CAST(amount AS REAL) ELSE -CAST(amount AS REAL) END), 0)) AS net
+            COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE 0 END), 0) AS totalIncome,
+            COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN amount ELSE 0 END), 0) AS totalExpense,
+            COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE -amount END), 0) AS net
         FROM transactions
         WHERE timestamp >= :startInclusive AND timestamp < :endExclusive
         GROUP BY periodKey
@@ -70,9 +70,9 @@ interface TransactionReportDao {
     @Query(
         """
         SELECT
-            printf('%.2f', COALESCE(SUM(CASE WHEN type = 'INCOME' THEN CAST(amount AS REAL) ELSE 0 END), 0)) AS totalIncome,
-            printf('%.2f', COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN CAST(amount AS REAL) ELSE 0 END), 0)) AS totalExpense,
-            printf('%.2f', COALESCE(SUM(CASE WHEN type = 'INCOME' THEN CAST(amount AS REAL) ELSE -CAST(amount AS REAL) END), 0)) AS net
+            COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE 0 END), 0) AS totalIncome,
+            COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN amount ELSE 0 END), 0) AS totalExpense,
+            COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE -amount END), 0) AS net
         FROM transactions
         WHERE timestamp >= :startInclusive AND timestamp < :endExclusive
         """
@@ -82,7 +82,7 @@ interface TransactionReportDao {
     @Query(
         """
         SELECT
-            printf('%.2f', COALESCE(SUM(CASE WHEN type = 'INCOME' THEN CAST(amount AS REAL) ELSE -CAST(amount AS REAL) END), 0)) AS net
+            COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE -amount END), 0) AS net
         FROM transactions
         """
     )
@@ -91,11 +91,11 @@ interface TransactionReportDao {
     @Query(
         """
         SELECT category AS categoryKey,
-               printf('%.2f', COALESCE(SUM(CAST(amount AS REAL)), 0)) AS total
+               COALESCE(SUM(amount), 0) AS total
         FROM transactions
         WHERE type = 'EXPENSE' AND timestamp >= :startInclusive AND timestamp < :endExclusive
         GROUP BY category COLLATE NOCASE
-        ORDER BY SUM(CAST(amount AS REAL)) DESC
+        ORDER BY SUM(amount) DESC
         """
     )
     suspend fun expensesByCategory(startInclusive: Long, endExclusive: Long): List<CategoryTotal>

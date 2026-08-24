@@ -37,4 +37,14 @@ abstract class RecurringTransactionDao {
 
     @Query("UPDATE recurring_transactions SET active = :active WHERE id = :id")
     abstract suspend fun setActive(id: String, active: Boolean)
+
+    @Query(
+        "SELECT * FROM recurring_transactions WHERE active = 1 AND (" +
+        "(frequency != 'WEEKLY' AND dueDay = :dayOfMonth) OR " +
+        "(frequency = 'WEEKLY' AND dueDay = :dayOfWeek))"
+    )
+    abstract suspend fun getActiveDue(dayOfMonth: Int, dayOfWeek: Int): List<RecurringTransactionEntity>
+
+    @Query("SELECT * FROM recurring_transactions WHERE active = 1")
+    abstract fun observeActive(): Flow<List<RecurringTransactionEntity>>
 }

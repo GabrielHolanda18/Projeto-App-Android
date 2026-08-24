@@ -56,6 +56,7 @@ data class RecurringTransactionEntity(
         require(id.isNotBlank())
         require(name.isNotBlank())
         require(amount.signum() >= 0)
+        require(amount.scale() <= 2)
         require(category.isNotBlank())
         require(dueDay in 1..31)
         require(dueMonth == null || dueMonth in 1..12)

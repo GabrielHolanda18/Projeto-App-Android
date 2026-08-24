@@ -12,7 +12,8 @@ import java.util.UUID
     indices = [
         Index(value = ["type"]),
         Index(value = ["category"]),
-        Index(value = ["timestamp", "type"])
+        Index(value = ["timestamp", "type"]),
+        Index(value = ["recurringTransactionId", "recurringPeriodKey"], unique = true)
     ]
 )
 data class TransactionEntity(
@@ -36,11 +37,15 @@ data class TransactionEntity(
     val description: String,
 
     @ColumnInfo(name = "recurringTransactionId")
-    val recurringTransactionId: String? = null
+    val recurringTransactionId: String? = null,
+
+    @ColumnInfo(name = "recurringPeriodKey")
+    val recurringPeriodKey: String? = null
 ) {
     init {
         require(id.isNotBlank()) { "id não pode estar em branco" }
         require(amount.signum() >= 0) { "amount deve ser não-negativo" }
+        require(amount.scale() <= 2) { "amount deve ter no máximo duas casas decimais" }
         require(category.isNotBlank()) { "category não pode estar em branco" }
     }
 
@@ -51,7 +56,8 @@ data class TransactionEntity(
             category: String,
             timestamp: Long = System.currentTimeMillis(),
             description: String = "",
-            recurringTransactionId: String? = null
+            recurringTransactionId: String? = null,
+            recurringPeriodKey: String? = null
         ): TransactionEntity = TransactionEntity(
             id = UUID.randomUUID().toString(),
             type = type,
@@ -59,7 +65,8 @@ data class TransactionEntity(
             category = category,
             timestamp = timestamp,
             description = description,
-            recurringTransactionId = recurringTransactionId
+            recurringTransactionId = recurringTransactionId,
+            recurringPeriodKey = recurringPeriodKey
         )
     }
 }
