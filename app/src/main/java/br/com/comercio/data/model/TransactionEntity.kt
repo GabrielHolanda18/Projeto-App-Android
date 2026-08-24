@@ -10,9 +10,9 @@ import java.util.UUID
 @Entity(
     tableName = "transactions",
     indices = [
-        Index(value = ["type"]),
         Index(value = ["category"]),
-        Index(value = ["timestamp", "type"]),
+        Index(value = ["timestamp"]),
+        Index(value = ["type", "timestamp"]),
         Index(value = ["recurringTransactionId", "recurringPeriodKey"], unique = true)
     ]
 )

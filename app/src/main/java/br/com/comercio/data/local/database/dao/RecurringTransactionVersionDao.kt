@@ -23,6 +23,44 @@ abstract class RecurringTransactionVersionDao {
     @Query("SELECT * FROM recurring_transaction_versions")
     abstract fun observeAll(): Flow<List<RecurringTransactionVersionEntity>>
 
+    @Query(
+        """
+        SELECT version.*
+        FROM recurring_transaction_versions AS version
+        WHERE version.effectiveAt = (
+            SELECT MAX(candidate.effectiveAt)
+            FROM recurring_transaction_versions AS candidate
+            WHERE candidate.recurringId = version.recurringId
+              AND candidate.effectiveAt <= :timestamp
+        )
+        """
+    )
+    abstract fun observeCurrent(timestamp: Long): Flow<List<RecurringTransactionVersionEntity>>
+
+    @Query(
+        """
+        SELECT version.*
+        FROM recurring_transaction_versions AS version
+        WHERE version.recurringId IN (:recurringIds)
+          AND version.effectiveAt < :endExclusive
+          AND (
+              version.effectiveAt >= :startInclusive
+              OR version.effectiveAt = (
+                  SELECT MAX(previous.effectiveAt)
+                  FROM recurring_transaction_versions AS previous
+                  WHERE previous.recurringId = version.recurringId
+                    AND previous.effectiveAt < :startInclusive
+              )
+          )
+        ORDER BY version.recurringId, version.effectiveAt
+        """
+    )
+    abstract fun observeRelevant(
+        recurringIds: List<String>,
+        startInclusive: Long,
+        endExclusive: Long
+    ): Flow<List<RecurringTransactionVersionEntity>>
+
     @Query("DELETE FROM recurring_transaction_versions WHERE recurringId = :recurringId")
     abstract suspend fun deleteByRecurringId(recurringId: String)
 }

@@ -27,15 +27,19 @@ class RecurringTransactionRepositoryImpl(
     private val database: AppDatabase
 ) : RecurringTransactionRepository {
 
-    override fun observeAll(): Flow<List<RecurringTransactionEntity>> =
-        recurringDao.observeAll().combine(versionDao.observeAll()) { templates, versions ->
+    override fun observeAll(): Flow<List<RecurringTransactionEntity>> {
+        val now = System.currentTimeMillis()
+        return recurringDao.observeAll().combine(versionDao.observeCurrent(now)) { templates, versions ->
             mergeCurrentVersions(templates, versions)
         }
+    }
 
-    override fun observeActive(): Flow<List<RecurringTransactionEntity>> =
-        recurringDao.observeActive().combine(versionDao.observeAll()) { templates, versions ->
+    override fun observeActive(): Flow<List<RecurringTransactionEntity>> {
+        val now = System.currentTimeMillis()
+        return recurringDao.observeActive().combine(versionDao.observeCurrent(now)) { templates, versions ->
             mergeCurrentVersions(templates, versions)
         }
+    }
 
     override suspend fun getById(id: String): RecurringTransactionEntity? =
         withContext(Dispatchers.IO) { recurringDao.getById(id) }
@@ -89,7 +93,7 @@ class RecurringTransactionRepositoryImpl(
                 } else {
                     val effective = versionDao.getAt(entity.id, processedAt)
                         ?.asRecurring(entity) ?: entity
-                    transactionDao.insert(
+                    val inserted = transactionDao.insertIfAbsent(
                         TransactionEntity.create(
                             type = effective.type,
                             amount = effective.amount,
@@ -99,11 +103,14 @@ class RecurringTransactionRepositoryImpl(
                             recurringPeriodKey = periodKey
                         )
                     )
-                    recurringDao.markProcessed(entity.id, periodKey, processedAt)
-                    true
+                    if (inserted == -1L) {
+                        false
+                    } else {
+                        recurringDao.markProcessed(entity.id, periodKey, processedAt)
+                        true
+                    }
                 }
             }
-            if (processed) TransactionInvalidation.signal()
             processed
         }
 
@@ -120,7 +127,7 @@ class RecurringTransactionRepositoryImpl(
                 } else {
                     val effective = versionDao.getAt(entity.id, timestamp)
                         ?.asRecurring(entity) ?: entity
-                    transactionDao.insert(
+                    val inserted = transactionDao.insertIfAbsent(
                         TransactionEntity.create(
                             type = effective.type,
                             amount = effective.amount,
@@ -130,11 +137,14 @@ class RecurringTransactionRepositoryImpl(
                             recurringPeriodKey = periodKey
                         )
                     )
-                    recurringDao.markProcessed(entity.id, periodKey, timestamp)
-                    true
+                    if (inserted == -1L) {
+                        false
+                    } else {
+                        recurringDao.markProcessed(entity.id, periodKey, timestamp)
+                        true
+                    }
                 }
             }
-            if (processed) TransactionInvalidation.signal()
             processed
         }
 
@@ -155,7 +165,7 @@ class RecurringTransactionRepositoryImpl(
             } else {
                 val effective = versionDao.getAt(entity.id, timestamp)
                     ?.asRecurring(entity) ?: entity
-                transactionDao.insert(
+                val inserted = transactionDao.insertIfAbsent(
                     TransactionEntity.create(
                         type = effective.type,
                         amount = effective.amount,
@@ -166,11 +176,14 @@ class RecurringTransactionRepositoryImpl(
                         recurringPeriodKey = periodKey
                     )
                 )
-                recurringDao.markProcessed(entity.id, periodKey, System.currentTimeMillis())
-                true
+                if (inserted == -1L) {
+                    false
+                } else {
+                    recurringDao.markProcessed(entity.id, periodKey, System.currentTimeMillis())
+                    true
+                }
             }
         }
-        if (processed) TransactionInvalidation.signal()
         processed
     }
 
@@ -182,8 +195,8 @@ class RecurringTransactionRepositoryImpl(
             recurringDao.insert(template)
             versionDao.insert(RecurringTransactionVersionEntity.from(template, template.createdAt))
             transactionDao.insert(transaction)
+            Unit
         }
-        TransactionInvalidation.signal()
     }
 
     override suspend fun updateTransactionAndInsertTemplate(
@@ -195,7 +208,6 @@ class RecurringTransactionRepositoryImpl(
             recurringDao.insert(template)
             versionDao.insert(RecurringTransactionVersionEntity.from(template, template.createdAt))
         }
-        TransactionInvalidation.signal()
     }
 
     override suspend fun updateTransactionAndTemplate(
@@ -207,7 +219,6 @@ class RecurringTransactionRepositoryImpl(
             recurringDao.update(template)
             versionDao.insert(RecurringTransactionVersionEntity.from(template, template.createdAt))
         }
-        TransactionInvalidation.signal()
     }
 
     override suspend fun updateTransactionAndVersion(
@@ -218,13 +229,11 @@ class RecurringTransactionRepositoryImpl(
             transactionDao.update(transaction)
             versionDao.insert(version)
         }
-        TransactionInvalidation.signal()
     }
 
     override suspend fun updateVersion(version: RecurringTransactionVersionEntity) =
         withContext(Dispatchers.IO) {
             versionDao.insert(version)
-            TransactionInvalidation.signal()
         }
 
     override suspend fun updateTransactionAndDeactivateTemplate(
@@ -235,7 +244,6 @@ class RecurringTransactionRepositoryImpl(
             transactionDao.update(transaction)
             recurringDao.setActive(recurringId, false)
         }
-        TransactionInvalidation.signal()
     }
 
     override fun observeExclusions(): Flow<Set<String>> =
@@ -252,15 +260,7 @@ class RecurringTransactionRepositoryImpl(
         templates: List<RecurringTransactionEntity>,
         versions: List<RecurringTransactionVersionEntity>
     ): List<RecurringTransactionEntity> {
-        val now = System.currentTimeMillis()
-        val currentVersions = versions
-            .groupBy { it.recurringId }
-            .mapValues { (_, recurringVersions) ->
-                recurringVersions
-                    .asSequence()
-                    .filter { it.effectiveAt <= now }
-                    .maxByOrNull { it.effectiveAt }
-            }
+        val currentVersions = versions.associateBy { it.recurringId }
         return templates.map { template ->
             currentVersions[template.id]
                 ?.asRecurring(template)

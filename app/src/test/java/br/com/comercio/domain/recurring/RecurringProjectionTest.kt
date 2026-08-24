@@ -21,7 +21,7 @@ class RecurringProjectionTest {
             category = "Salário",
             type = TransactionType.INCOME,
             frequency = RecurringFrequency.MONTHLY
-        )
+        ).copy(createdAt = calendar(2026, Calendar.AUGUST, 1).timeInMillis)
         val start = calendar(2026, Calendar.SEPTEMBER, 1).timeInMillis
         val end = calendar(2026, Calendar.OCTOBER, 1).timeInMillis
 
@@ -69,6 +69,27 @@ class RecurringProjectionTest {
             listOf(BigDecimal("811.00"), BigDecimal("900.00"), BigDecimal("900.00")),
             projections.map { it.amount }
         )
+    }
+
+    @Test
+    fun doesNotProjectBeforeRecurringCreation() {
+        val recurring = RecurringTransactionEntity.create(
+            name = "Aluguel",
+            amount = BigDecimal("1250.00"),
+            dueDay = 5,
+            category = "Moradia",
+            type = TransactionType.EXPENSE,
+            frequency = RecurringFrequency.MONTHLY
+        ).copy(createdAt = calendar(2026, Calendar.OCTOBER, 1).timeInMillis)
+
+        val projections = RecurringProjection.project(
+            recurring = recurring,
+            start = calendar(2026, Calendar.SEPTEMBER, 1).timeInMillis,
+            end = calendar(2026, Calendar.OCTOBER, 1).timeInMillis,
+            today = calendar(2026, Calendar.AUGUST, 20)
+        )
+
+        assertTrue(projections.isEmpty())
     }
 
     private fun calendar(year: Int, month: Int, day: Int) = Calendar.getInstance().apply {

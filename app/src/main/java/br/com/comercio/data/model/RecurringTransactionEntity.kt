@@ -10,7 +10,6 @@ import java.util.UUID
 @Entity(
     tableName = "recurring_transactions",
     indices = [
-        Index(value = ["active"]),
         Index(value = ["active", "dueDay"])
     ]
 )

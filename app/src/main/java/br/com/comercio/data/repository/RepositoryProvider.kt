@@ -9,33 +9,54 @@ import br.com.comercio.domain.repository.TransactionRepository
 
 object RepositoryProvider {
 
-    fun provideAppSecurityRepository(context: Context): AppSecurityRepository {
-        return AppSecurityRepositoryImpl(context.applicationContext)
-    }
+    @Volatile
+    private var appSecurityRepository: AppSecurityRepository? = null
 
-    fun provideEstablishmentRepository(context: Context): EstablishmentRepository {
-        return EstablishmentRepositoryImpl(context.applicationContext)
-    }
+    @Volatile
+    private var establishmentRepository: EstablishmentRepository? = null
 
-    fun provideTransactionRepository(context: Context): TransactionRepository {
-        val database = AppDatabase.getInstance(context.applicationContext)
-        return TransactionRepositoryImpl(
-            transactionDao = database.transactionDao(),
-            transactionReportDao = database.transactionReportDao(),
-            recurringDao = database.recurringTransactionDao(),
-            recurringVersionDao = database.recurringTransactionVersionDao(),
-            recurringExclusionDao = database.recurringExclusionDao()
-        )
-    }
+    @Volatile
+    private var transactionRepository: TransactionRepository? = null
 
-    fun provideRecurringTransactionRepository(context: Context): RecurringTransactionRepository {
-        val database = AppDatabase.getInstance(context.applicationContext)
-        return RecurringTransactionRepositoryImpl(
-            recurringDao = database.recurringTransactionDao(),
-            versionDao = database.recurringTransactionVersionDao(),
-            transactionDao = database.transactionDao(),
-            exclusionDao = database.recurringExclusionDao(),
-            database = database
-        )
-    }
+    @Volatile
+    private var recurringTransactionRepository: RecurringTransactionRepository? = null
+
+    fun provideAppSecurityRepository(context: Context): AppSecurityRepository =
+        appSecurityRepository ?: synchronized(this) {
+            appSecurityRepository ?: AppSecurityRepositoryImpl(context.applicationContext)
+                .also { appSecurityRepository = it }
+        }
+
+    fun provideEstablishmentRepository(context: Context): EstablishmentRepository =
+        establishmentRepository ?: synchronized(this) {
+            establishmentRepository ?: EstablishmentRepositoryImpl(context.applicationContext)
+                .also { establishmentRepository = it }
+        }
+
+    fun provideTransactionRepository(context: Context): TransactionRepository =
+        transactionRepository ?: synchronized(this) {
+            transactionRepository ?: AppDatabase.getInstance(context.applicationContext).let { database ->
+                TransactionRepositoryImpl(
+                    transactionDao = database.transactionDao(),
+                    transactionReportDao = database.transactionReportDao(),
+                    recurringDao = database.recurringTransactionDao(),
+                    recurringVersionDao = database.recurringTransactionVersionDao(),
+                    recurringExclusionDao = database.recurringExclusionDao()
+                )
+            }.also { transactionRepository = it }
+        }
+
+    fun provideRecurringTransactionRepository(context: Context): RecurringTransactionRepository =
+        recurringTransactionRepository ?: synchronized(this) {
+            recurringTransactionRepository ?:
+                AppDatabase.getInstance(context.applicationContext).let { database ->
+                    RecurringTransactionRepositoryImpl(
+                        recurringDao = database.recurringTransactionDao(),
+                        versionDao = database.recurringTransactionVersionDao(),
+                        transactionDao = database.transactionDao(),
+                        exclusionDao = database.recurringExclusionDao(),
+                        database = database
+                    )
+                }.also { recurringTransactionRepository = it }
+        }
 }

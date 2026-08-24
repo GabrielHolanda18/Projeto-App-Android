@@ -16,6 +16,11 @@ abstract class RecurringExclusionDao {
     @Query("SELECT * FROM recurring_exclusions")
     abstract fun observeAll(): Flow<List<RecurringExclusionEntity>>
 
+    @Query("SELECT * FROM recurring_exclusions WHERE recurringId IN (:recurringIds)")
+    abstract fun observeForRecurringIds(
+        recurringIds: List<String>
+    ): Flow<List<RecurringExclusionEntity>>
+
     @Query(
         "SELECT COUNT(*) FROM recurring_exclusions " +
         "WHERE recurringId = :id AND periodKey = :periodKey"

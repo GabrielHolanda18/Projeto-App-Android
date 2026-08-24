@@ -5,7 +5,6 @@ import br.com.comercio.data.model.RecurringTransactionEntity
 import br.com.comercio.data.model.RecurringTransactionVersionEntity
 import br.com.comercio.data.model.TransactionEntity
 import java.util.Calendar
-import java.util.Locale
 
 object RecurringProjection {
 
@@ -24,7 +23,7 @@ object RecurringProjection {
             .sortedBy { it.effectiveAt }
             .toList()
         val configurations = if (orderedVersions.isEmpty()) {
-            listOf(Long.MIN_VALUE to recurring)
+            listOf(recurring.createdAt to recurring)
         } else {
             orderedVersions.map { it.effectiveAt to it.asRecurring(recurring) }
         }
@@ -38,7 +37,10 @@ object RecurringProjection {
             )
             if (segmentStart >= segmentEnd) return@forEachIndexed
             generateOccurrences(configuration, segmentStart, segmentEnd, today).forEach { occurrence ->
-                val periodKey = periodKey(configuration.frequency, occurrence)
+                val periodKey = RecurringPeriodKey.forTimestamp(
+                    configuration.frequency,
+                    occurrence
+                )
                 val recurringPeriodKey = "${recurring.id}|$periodKey"
                 if (recurring.lastProcessedPeriodKey == periodKey ||
                     recurringPeriodKey in excludedPeriodKeys ||
@@ -135,15 +137,4 @@ object RecurringProjection {
         recurringTransactionId = recurring.id,
         recurringPeriodKey = periodKey
     )
-
-    private fun periodKey(frequency: RecurringFrequency, calendar: Calendar): String {
-        val year = calendar.get(Calendar.YEAR)
-        return when (frequency) {
-            RecurringFrequency.MONTHLY ->
-                String.format(Locale.US, "%04d-%02d", year, calendar.get(Calendar.MONTH) + 1)
-            RecurringFrequency.WEEKLY ->
-                String.format(Locale.US, "%04d-W%02d", year, calendar.get(Calendar.WEEK_OF_YEAR))
-            RecurringFrequency.ANNUAL -> String.format(Locale.US, "%04d", year)
-        }
-    }
 }

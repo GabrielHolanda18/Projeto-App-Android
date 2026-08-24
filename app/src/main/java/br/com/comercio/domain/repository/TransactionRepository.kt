@@ -13,6 +13,8 @@ interface TransactionRepository {
 
     fun observeAll(): Flow<List<TransactionEntity>>
 
+    fun observeLatest(limit: Int): Flow<List<TransactionEntity>>
+
     fun observeByType(type: TransactionType): Flow<List<TransactionEntity>>
 
     fun observeBetween(start: Long, end: Long): Flow<List<TransactionEntity>>

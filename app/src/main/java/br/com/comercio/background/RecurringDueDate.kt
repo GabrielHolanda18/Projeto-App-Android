@@ -2,18 +2,12 @@ package br.com.comercio.background
 
 import br.com.comercio.data.model.RecurringFrequency
 import br.com.comercio.data.model.RecurringTransactionEntity
+import br.com.comercio.domain.recurring.RecurringPeriodKey
 import java.util.Calendar
-import java.util.Locale
 
 object RecurringDueDate {
-    fun periodKeyFor(frequency: RecurringFrequency, calendar: Calendar): String {
-        val year = calendar.get(Calendar.YEAR)
-        return when (frequency) {
-            RecurringFrequency.MONTHLY -> String.format(Locale.US, "%04d-%02d", year, calendar.get(Calendar.MONTH) + 1)
-            RecurringFrequency.WEEKLY -> String.format(Locale.US, "%04d-W%02d", year, calendar.get(Calendar.WEEK_OF_YEAR))
-            RecurringFrequency.ANNUAL -> String.format(Locale.US, "%04d", year)
-        }
-    }
+    fun periodKeyFor(frequency: RecurringFrequency, calendar: Calendar): String =
+        RecurringPeriodKey.forTimestamp(frequency, calendar)
 
     fun isDueToday(recurring: RecurringTransactionEntity, today: Calendar): Boolean = when (recurring.frequency) {
         RecurringFrequency.MONTHLY -> matchesDay(recurring.dueDay, today)

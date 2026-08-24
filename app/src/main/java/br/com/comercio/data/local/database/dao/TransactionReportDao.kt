@@ -3,6 +3,7 @@ package br.com.comercio.data.local.database.dao
 import androidx.room.Dao
 import androidx.room.Query
 import java.math.BigDecimal
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TransactionReportDao {
@@ -20,7 +21,7 @@ interface TransactionReportDao {
         ORDER BY periodKey ASC
         """
     )
-    suspend fun sumByDay(startInclusive: Long, endExclusive: Long): List<PeriodSummary>
+    fun observeSumByDay(startInclusive: Long, endExclusive: Long): Flow<List<PeriodSummary>>
 
     @Query(
         """
@@ -35,7 +36,7 @@ interface TransactionReportDao {
         ORDER BY periodKey ASC
         """
     )
-    suspend fun sumByWeek(startInclusive: Long, endExclusive: Long): List<PeriodSummary>
+    fun observeSumByWeek(startInclusive: Long, endExclusive: Long): Flow<List<PeriodSummary>>
 
     @Query(
         """
@@ -50,7 +51,7 @@ interface TransactionReportDao {
         ORDER BY periodKey ASC
         """
     )
-    suspend fun sumByMonth(startInclusive: Long, endExclusive: Long): List<PeriodSummary>
+    fun observeSumByMonth(startInclusive: Long, endExclusive: Long): Flow<List<PeriodSummary>>
 
     @Query(
         """
@@ -65,7 +66,7 @@ interface TransactionReportDao {
         ORDER BY periodKey ASC
         """
     )
-    suspend fun sumByYear(startInclusive: Long, endExclusive: Long): List<PeriodSummary>
+    fun observeSumByYear(startInclusive: Long, endExclusive: Long): Flow<List<PeriodSummary>>
 
     @Query(
         """
@@ -77,7 +78,7 @@ interface TransactionReportDao {
         WHERE timestamp >= :startInclusive AND timestamp < :endExclusive
         """
     )
-    suspend fun totalsBetween(startInclusive: Long, endExclusive: Long): PeriodTotals
+    fun observeTotalsBetween(startInclusive: Long, endExclusive: Long): Flow<PeriodTotals>
 
     @Query(
         """
@@ -86,7 +87,7 @@ interface TransactionReportDao {
         FROM transactions
         """
     )
-    suspend fun netBalance(): BigDecimal
+    fun observeNetBalance(): Flow<BigDecimal>
 
     @Query(
         """
@@ -96,7 +97,11 @@ interface TransactionReportDao {
         WHERE type = 'EXPENSE' AND timestamp >= :startInclusive AND timestamp < :endExclusive
         GROUP BY category COLLATE NOCASE
         ORDER BY SUM(amount) DESC
+        LIMIT 5
         """
     )
-    suspend fun expensesByCategory(startInclusive: Long, endExclusive: Long): List<CategoryTotal>
+    fun observeTopExpensesByCategory(
+        startInclusive: Long,
+        endExclusive: Long
+    ): Flow<List<CategoryTotal>>
 }

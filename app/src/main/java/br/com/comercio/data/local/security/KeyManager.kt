@@ -2,7 +2,6 @@ package br.com.comercio.data.local.security
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -27,16 +26,33 @@ object KeyManager {
     private const val GCM_TAG_LENGTH_BITS = 128
 
     @Synchronized
-    fun getOrCreateDatabasePassphrase(context: Context): ByteArray {
+    fun getOrCreateDatabasePassphrase(
+        context: Context,
+        databaseExists: Boolean
+    ): ByteArray {
         val preferences = securePreferences(context)
         val storedIv = preferences.getString(PREF_KEY_IV, null)
         val storedCiphertext = preferences.getString(PREF_KEY_CIPHERTEXT, null)
 
         if (storedIv != null && storedCiphertext != null) {
-            return decryptPassphrase(
-                key = getOrCreateSecretKey(),
-                iv = decodeBase64(storedIv),
-                ciphertext = decodeBase64(storedCiphertext)
+            return try {
+                decryptPassphrase(
+                    key = getOrCreateSecretKey(),
+                    iv = decodeBase64(storedIv),
+                    ciphertext = decodeBase64(storedCiphertext)
+                )
+            } catch (invalidBase64: IllegalArgumentException) {
+                throw KeyManagerException(
+                    "Os dados de proteção do banco estão corrompidos.",
+                    invalidBase64
+                )
+            }
+        }
+
+        if (storedIv != null || storedCiphertext != null || databaseExists) {
+            throw KeyManagerException(
+                "O banco existente não possui uma chave de proteção válida. " +
+                    "Os dados não podem ser abertos com segurança."
             )
         }
 
@@ -71,18 +87,16 @@ object KeyManager {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         (keyStore.getKey(MASTER_KEY_ALIAS, null) as? SecretKey)?.let { return it }
 
-        val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
-        try {
-            keyGenerator.init(buildKeySpec(strongBox = true))
-            return keyGenerator.generateKey()
-        } catch (e: Exception) {
-            keyGenerator.init(buildKeySpec(strongBox = false))
-            return keyGenerator.generateKey()
-        }
+        val keyGenerator = KeyGenerator.getInstance(
+            KeyProperties.KEY_ALGORITHM_AES,
+            ANDROID_KEYSTORE
+        )
+        keyGenerator.init(buildKeySpec())
+        return keyGenerator.generateKey()
     }
 
-    private fun buildKeySpec(strongBox: Boolean): KeyGenParameterSpec {
-        val builder = KeyGenParameterSpec.Builder(
+    private fun buildKeySpec(): KeyGenParameterSpec =
+        KeyGenParameterSpec.Builder(
             MASTER_KEY_ALIAS,
             KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
         )
@@ -90,13 +104,7 @@ object KeyManager {
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setKeySize(256)
             .setRandomizedEncryptionRequired(true)
-
-        if (strongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            builder.setIsStrongBoxBacked(true)
-        }
-
-        return builder.build()
-    }
+            .build()
 
     private fun generatePassphrase(): ByteArray {
         val passphrase = ByteArray(PASSPHRASE_BYTE_COUNT)

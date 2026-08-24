@@ -83,6 +83,43 @@ class AppDatabaseMigrationTest {
         migrated.close()
     }
 
+    @Test
+    @Throws(IOException::class)
+    fun migrate5To6ReplacesRedundantIndices() {
+        val database = helper.createDatabase(TEST_DB_NAME_V5, 5)
+        database.close()
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB_NAME_V5,
+            6,
+            true,
+            AppDatabase.MIGRATION_5_6
+        )
+
+        val transactionIndices = indexNames(migrated, "transactions")
+        assertTrue("index_transactions_timestamp" in transactionIndices)
+        assertTrue("index_transactions_type_timestamp" in transactionIndices)
+        assertTrue("index_transactions_type" !in transactionIndices)
+        assertTrue("index_transactions_timestamp_type" !in transactionIndices)
+
+        val recurringIndices = indexNames(migrated, "recurring_transactions")
+        assertTrue("index_recurring_transactions_active" !in recurringIndices)
+        assertTrue("index_recurring_transactions_active_dueDay" in recurringIndices)
+
+        val versionIndices = indexNames(migrated, "recurring_transaction_versions")
+        assertTrue(
+            "index_recurring_transaction_versions_recurringId_effectiveAt" !in versionIndices
+        )
+        migrated.close()
+    }
+
+    private fun indexNames(database: SupportSQLiteDatabase, table: String): Set<String> =
+        database.query("PRAGMA index_list(`$table`)").use { cursor ->
+            buildSet {
+                while (cursor.moveToNext()) add(cursor.getString(1))
+            }
+        }
+
     private fun insertLegacyData(database: SupportSQLiteDatabase) {
         database.execSQL(
             "INSERT INTO transactions " +
@@ -102,5 +139,6 @@ class AppDatabaseMigrationTest {
     companion object {
         private const val TEST_DB_NAME = "migration-test.db"
         private const val TEST_DB_NAME_V4 = "migration-test-v4.db"
+        private const val TEST_DB_NAME_V5 = "migration-test-v5.db"
     }
 }

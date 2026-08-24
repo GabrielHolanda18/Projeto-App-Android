@@ -31,7 +31,7 @@ import java.util.Calendar
         RecurringTransactionVersionEntity::class,
         RecurringExclusionEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -258,6 +258,27 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP INDEX IF EXISTS `index_transactions_type`")
+                db.execSQL("DROP INDEX IF EXISTS `index_transactions_timestamp_type`")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_transactions_timestamp` " +
+                        "ON `transactions` (`timestamp`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_transactions_type_timestamp` " +
+                        "ON `transactions` (`type`, `timestamp`)"
+                )
+                db.execSQL("DROP INDEX IF EXISTS `index_recurring_transactions_active`")
+                db.execSQL(
+                    "DROP INDEX IF EXISTS " +
+                        "`index_recurring_transaction_versions_recurringId_effectiveAt`"
+                )
+                db.execSQL("ANALYZE")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: build(context).also { instance = it }
@@ -265,7 +286,10 @@ abstract class AppDatabase : RoomDatabase() {
 
         private fun build(context: Context): AppDatabase {
             System.loadLibrary("sqlcipher")
-            val passphrase = KeyManager.getOrCreateDatabasePassphrase(context)
+            val passphrase = KeyManager.getOrCreateDatabasePassphrase(
+                context = context,
+                databaseExists = context.getDatabasePath(DB_NAME).exists()
+            )
             val cipherFactory = SupportOpenHelperFactory(passphrase)
             return Room.databaseBuilder(
                 context.applicationContext,
@@ -273,7 +297,13 @@ abstract class AppDatabase : RoomDatabase() {
                 DB_NAME
             )
                 .openHelperFactory(cipherFactory)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(
+                    MIGRATION_1_2,
+                    MIGRATION_2_3,
+                    MIGRATION_3_4,
+                    MIGRATION_4_5,
+                    MIGRATION_5_6
+                )
                 .build()
         }
     }

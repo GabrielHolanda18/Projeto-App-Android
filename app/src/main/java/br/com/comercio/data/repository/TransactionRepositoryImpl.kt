@@ -20,8 +20,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
@@ -33,100 +33,107 @@ class TransactionRepositoryImpl(
     private val recurringVersionDao: RecurringTransactionVersionDao,
     private val recurringExclusionDao: RecurringExclusionDao
 ) : TransactionRepository {
+    override fun observeAll(): Flow<List<TransactionEntity>> =
+        transactionDao.observeAll().distinctUntilChanged()
 
-    private val invalidation = TransactionInvalidation.flow
-
-    override fun observeAll(): Flow<List<TransactionEntity>> = transactionDao.observeAll()
+    override fun observeLatest(limit: Int): Flow<List<TransactionEntity>> {
+        require(limit > 0) { "limit deve ser positivo" }
+        return transactionDao.observeLatest(limit).distinctUntilChanged()
+    }
 
     override fun observeByType(type: TransactionType): Flow<List<TransactionEntity>> =
-        transactionDao.observeByType(type)
+        transactionDao.observeByType(type).distinctUntilChanged()
 
     override fun observeBetween(start: Long, end: Long): Flow<List<TransactionEntity>> =
-        transactionDao.observeBetween(start, end)
+        transactionDao.observeBetween(start, end).distinctUntilChanged()
 
     override fun observeSummaryDay(start: Long, end: Long): Flow<List<PeriodSummary>> =
-        invalidation.flatMapLatest {
-            flow { emit(transactionReportDao.sumByDay(start, end)) }
-        }.flowOn(Dispatchers.Default)
+        transactionReportDao.observeSumByDay(start, end).distinctUntilChanged()
 
     override fun observeSummaryWeek(start: Long, end: Long): Flow<List<PeriodSummary>> =
-        invalidation.flatMapLatest {
-            flow { emit(transactionReportDao.sumByWeek(start, end)) }
-        }.flowOn(Dispatchers.Default)
+        transactionReportDao.observeSumByWeek(start, end).distinctUntilChanged()
 
     override fun observeSummaryMonth(start: Long, end: Long): Flow<List<PeriodSummary>> =
-        invalidation.flatMapLatest {
-            flow { emit(transactionReportDao.sumByMonth(start, end)) }
-        }.flowOn(Dispatchers.Default)
+        transactionReportDao.observeSumByMonth(start, end).distinctUntilChanged()
 
     override fun observeSummaryYear(start: Long, end: Long): Flow<List<PeriodSummary>> =
-        invalidation.flatMapLatest {
-            flow { emit(transactionReportDao.sumByYear(start, end)) }
-        }.flowOn(Dispatchers.Default)
+        transactionReportDao.observeSumByYear(start, end).distinctUntilChanged()
 
     override fun observeTotals(start: Long, end: Long): Flow<PeriodTotals> =
-        invalidation.flatMapLatest {
-            flow { emit(transactionReportDao.totalsBetween(start, end)) }
-        }.flowOn(Dispatchers.Default)
+        transactionReportDao.observeTotalsBetween(start, end).distinctUntilChanged()
 
     override fun observeNetBalance(): Flow<BigDecimal> =
-        invalidation.flatMapLatest {
-            flow { emit(transactionReportDao.netBalance()) }
-        }.flowOn(Dispatchers.Default)
+        transactionReportDao.observeNetBalance().distinctUntilChanged()
 
     override fun observeExpensesByCategory(start: Long, end: Long): Flow<List<CategoryTotal>> =
-        invalidation.flatMapLatest {
-            flow { emit(transactionReportDao.expensesByCategory(start, end)) }
-        }.flowOn(Dispatchers.Default)
+        transactionReportDao.observeTopExpensesByCategory(start, end).distinctUntilChanged()
 
-    override fun observeMonthRows(start: Long, end: Long): Flow<List<TransactionListItem>> =
-        combine(
-            transactionDao.observeBetween(start, end),
-            recurringDao.observeActive(),
-            recurringExclusionDao.observeAll(),
-            recurringVersionDao.observeAll()
-        ) { realTransactions, recurring, exclusions, versions ->
-            val versionsByRecurringId = versions.groupBy { it.recurringId }
-            val today = Calendar.getInstance()
-            val excluded = exclusions.mapTo(mutableSetOf()) {
-                "${it.recurringId}|${it.periodKey}"
+    override fun observeMonthRows(start: Long, end: Long): Flow<List<TransactionListItem>> {
+        if (end == Long.MAX_VALUE) {
+            return transactionDao.observeBetween(start, end)
+                .map { transactions ->
+                    transactions.map { TransactionListItem(it, isProjected = false) }
+                }
+                .distinctUntilChanged()
+        }
+
+        return recurringDao.observeActive()
+            .flatMapLatest { recurring ->
+                val recurringIds = recurring.map { it.id }
+                combine(
+                    transactionDao.observeBetween(start, end),
+                    recurringExclusionDao.observeForRecurringIds(recurringIds),
+                    recurringVersionDao.observeRelevant(recurringIds, start, end)
+                ) { realTransactions, exclusions, versions ->
+                    val versionsByRecurringId = versions.groupBy { it.recurringId }
+                    val today = Calendar.getInstance()
+                    val excluded = exclusions.mapTo(mutableSetOf()) {
+                        "${it.recurringId}|${it.periodKey}"
+                    }
+                    val realRows = realTransactions.map {
+                        TransactionListItem(it, isProjected = false)
+                    }
+                    val materializedPeriodKeys = RecurringMaterializedPeriods.from(
+                        transactions = realTransactions,
+                        recurringTransactions = recurring
+                    )
+                    val projectedRows = recurring.flatMap { rec ->
+                        RecurringProjection.project(
+                            recurring = rec,
+                            versions = versionsByRecurringId[rec.id].orEmpty(),
+                            start = start,
+                            end = end,
+                            today = today,
+                            excludedPeriodKeys = excluded,
+                            materializedPeriodKeys = materializedPeriodKeys
+                        ).map { projected ->
+                            TransactionListItem(projected, isProjected = true, rec.id)
+                        }
+                    }
+                    (realRows + projectedRows).sortedByDescending { it.transaction.timestamp }
+                }
             }
-            val realRows = realTransactions.map { TransactionListItem(it, isProjected = false) }
-            val materializedPeriodKeys = RecurringMaterializedPeriods.from(
-                transactions = realTransactions,
-                recurringTransactions = recurring
-            )
-            val projectedRows = recurring.flatMap { rec ->
-                RecurringProjection.project(
-                    recurring = rec,
-                    versions = versionsByRecurringId[rec.id].orEmpty(),
-                    start = start,
-                    end = end,
-                    today = today,
-                    excludedPeriodKeys = excluded,
-                    materializedPeriodKeys = materializedPeriodKeys
-                )
-                    .map { projected -> TransactionListItem(projected, isProjected = true, rec.id) }
-            }
-            (realRows + projectedRows).sortedByDescending { it.transaction.timestamp }
-        }.flowOn(Dispatchers.Default)
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
+    }
 
     override suspend fun getById(id: String): TransactionEntity? = transactionDao.getById(id)
 
     override suspend fun insert(transaction: TransactionEntity): Long =
-        transactionDao.insert(transaction).also { TransactionInvalidation.signal() }
+        transactionDao.insert(transaction)
 
     override suspend fun insertAll(transactions: List<TransactionEntity>) =
-        transactionDao.applyBatch(transactions).also { TransactionInvalidation.signal() }
+        transactionDao.applyBatch(transactions)
 
     override suspend fun update(transaction: TransactionEntity) =
-        transactionDao.update(transaction).also { TransactionInvalidation.signal() }
+        transactionDao.update(transaction)
 
     override suspend fun delete(transaction: TransactionEntity) =
-        transactionDao.delete(transaction).also { TransactionInvalidation.signal() }
+        transactionDao.delete(transaction)
 
-    override fun observeCategories(): Flow<List<String>> = transactionDao.observeCategories()
+    override fun observeCategories(): Flow<List<String>> =
+        transactionDao.observeCategories().distinctUntilChanged()
 
     override suspend fun deleteById(id: String): Int =
-        transactionDao.deleteById(id).also { TransactionInvalidation.signal() }
+        transactionDao.deleteById(id)
 }

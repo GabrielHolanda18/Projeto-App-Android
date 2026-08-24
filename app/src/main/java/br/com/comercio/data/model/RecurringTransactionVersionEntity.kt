@@ -2,13 +2,11 @@ package br.com.comercio.data.model
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
-import androidx.room.Index
 import java.math.BigDecimal
 
 @Entity(
     tableName = "recurring_transaction_versions",
-    primaryKeys = ["recurringId", "effectiveAt"],
-    indices = [Index(value = ["recurringId", "effectiveAt"])]
+    primaryKeys = ["recurringId", "effectiveAt"]
 )
 data class RecurringTransactionVersionEntity(
     @ColumnInfo(name = "recurringId")

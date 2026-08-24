@@ -17,8 +17,8 @@ abstract class TransactionDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     abstract suspend fun insert(transaction: TransactionEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    abstract suspend fun insertOrReplace(transaction: TransactionEntity): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insertIfAbsent(transaction: TransactionEntity): Long
 
     @Update
     abstract suspend fun update(transaction: TransactionEntity)
@@ -31,6 +31,9 @@ abstract class TransactionDao {
 
     @Query("SELECT * FROM transactions ORDER BY timestamp DESC")
     abstract fun observeAll(): Flow<List<TransactionEntity>>
+
+    @Query("SELECT * FROM transactions ORDER BY timestamp DESC LIMIT :limit")
+    abstract fun observeLatest(limit: Int): Flow<List<TransactionEntity>>
 
     @Query("SELECT * FROM transactions WHERE type = :type ORDER BY timestamp DESC")
     abstract fun observeByType(type: TransactionType): Flow<List<TransactionEntity>>
@@ -60,6 +63,6 @@ abstract class TransactionDao {
 
     @Transaction
     open suspend fun applyBatch(transactions: List<TransactionEntity>) {
-        transactions.forEach { insertOrReplace(it) }
+        transactions.forEach { insert(it) }
     }
 }
