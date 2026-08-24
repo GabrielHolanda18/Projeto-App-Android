@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -37,6 +38,7 @@ import br.com.comercio.presentation.ui.features.establishment.EstablishmentRoute
 import br.com.comercio.presentation.ui.features.history.HistoryRoute
 import br.com.comercio.presentation.ui.features.recurring.RecurringFormRoute
 import br.com.comercio.presentation.ui.features.recurring.RecurringRoute
+import kotlinx.coroutines.launch
 
 @Composable
 fun ComercioApp() {
@@ -44,6 +46,7 @@ fun ComercioApp() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val snackbarHostState = remember { SnackbarHostState() }
+    val appScope = rememberCoroutineScope()
     val context = LocalContext.current
     val establishmentName = remember(currentDestination?.route) {
         mutableStateOf(RepositoryProvider.provideEstablishmentRepository(context).read())
@@ -88,7 +91,12 @@ fun ComercioApp() {
                         NavigationBarItem(
                             selected = selected,
                             onClick = {
-                                if (destination == Destination.DASHBOARD && currentRoute == RECURRING_ROUTE) {
+                                if (destination == Destination.DASHBOARD && currentRoute == ESTABLISHMENT_ROUTE) {
+                                    navController.popBackStack(
+                                        Destination.DASHBOARD.route,
+                                        inclusive = false
+                                    )
+                                } else if (destination == Destination.DASHBOARD && currentRoute == RECURRING_ROUTE) {
                                     navController.popBackStack()
                                 } else {
                                     navController.navigate(destination.route) {
@@ -135,7 +143,10 @@ fun ComercioApp() {
             composable(ESTABLISHMENT_ROUTE) {
                 EstablishmentRoute(
                     snackbarHostState = snackbarHostState,
-                    onNavigateBack = { navController.popBackStack() }
+                    onNavigateBack = { navController.popBackStack() },
+                    onNameSaved = {
+                        appScope.launch { snackbarHostState.showSnackbar("Nome salvo") }
+                    }
                 )
             }
             composable(RECURRING_ROUTE) {

@@ -11,6 +11,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 fun EstablishmentRoute(
     snackbarHostState: SnackbarHostState,
     onNavigateBack: () -> Unit,
+    onNameSaved: () -> Unit,
     viewModel: EstablishmentViewModel = viewModel(factory = EstablishmentViewModel.Factory)
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -20,9 +21,9 @@ fun EstablishmentRoute(
         when {
             errorMessage != null -> snackbarHostState.showSnackbar(errorMessage)
             uiState.saved -> {
-                snackbarHostState.showSnackbar("Nome salvo")
                 viewModel.onSavedHandled()
                 onNavigateBack()
+                onNameSaved()
             }
         }
     }
