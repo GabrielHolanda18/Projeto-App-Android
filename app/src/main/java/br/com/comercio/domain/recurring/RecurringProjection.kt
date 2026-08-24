@@ -2,6 +2,7 @@ package br.com.comercio.domain.recurring
 
 import br.com.comercio.data.model.RecurringFrequency
 import br.com.comercio.data.model.RecurringTransactionEntity
+import br.com.comercio.data.model.RecurringTransactionVersionEntity
 import br.com.comercio.data.model.TransactionEntity
 import java.util.Calendar
 import java.util.Locale
@@ -14,81 +15,111 @@ object RecurringProjection {
         end: Long,
         today: Calendar,
         excludedPeriodKeys: Set<String> = emptySet(),
-        materializedPeriodKeys: Set<String> = emptySet()
+        materializedPeriodKeys: Set<String> = emptySet(),
+        versions: List<RecurringTransactionVersionEntity> = emptyList()
     ): List<TransactionEntity> {
-        val todayMidnight = Calendar.getInstance().apply {
-            timeInMillis = today.timeInMillis
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        val orderedVersions = versions
+            .asSequence()
+            .filter { it.recurringId == recurring.id }
+            .sortedBy { it.effectiveAt }
+            .toList()
+        val configurations = if (orderedVersions.isEmpty()) {
+            listOf(Long.MIN_VALUE to recurring)
+        } else {
+            orderedVersions.map { it.effectiveAt to it.asRecurring(recurring) }
         }
         val result = mutableListOf<TransactionEntity>()
 
+        configurations.forEachIndexed { index, (effectiveAt, configuration) ->
+            val segmentStart = maxOf(start, effectiveAt)
+            val segmentEnd = minOf(
+                end,
+                configurations.getOrNull(index + 1)?.first ?: Long.MAX_VALUE
+            )
+            if (segmentStart >= segmentEnd) return@forEachIndexed
+            generateOccurrences(configuration, segmentStart, segmentEnd, today).forEach { occurrence ->
+                val periodKey = periodKey(configuration.frequency, occurrence)
+                val recurringPeriodKey = "${recurring.id}|$periodKey"
+                if (recurring.lastProcessedPeriodKey == periodKey ||
+                    recurringPeriodKey in excludedPeriodKeys ||
+                    recurringPeriodKey in materializedPeriodKeys
+                ) {
+                    return@forEach
+                }
+                result += projectedTransaction(configuration, occurrence, periodKey)
+            }
+        }
+        return result.distinctBy { it.id }
+    }
+
+    private fun generateOccurrences(
+        recurring: RecurringTransactionEntity,
+        start: Long,
+        end: Long,
+        today: Calendar
+    ): List<Calendar> {
+        val todayMidnight = Calendar.getInstance().apply {
+            timeInMillis = today.timeInMillis
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val result = mutableListOf<Calendar>()
         when (recurring.frequency) {
             RecurringFrequency.MONTHLY, RecurringFrequency.ANNUAL -> {
-                val monthCursor = Calendar.getInstance().apply { timeInMillis = start }
-                val month = monthCursor.get(Calendar.MONTH) + 1
-                if (recurring.frequency == RecurringFrequency.ANNUAL &&
-                    recurring.dueMonth != month
-                ) return emptyList()
-
-                val targetDay = minOf(
-                    recurring.dueDay,
-                    monthCursor.getActualMaximum(Calendar.DAY_OF_MONTH)
-                )
-                val occurrence = Calendar.getInstance().apply {
+                val cursor = Calendar.getInstance().apply {
                     timeInMillis = start
-                    set(Calendar.DAY_OF_MONTH, targetDay)
-                    set(Calendar.HOUR_OF_DAY, 12)
-                    set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0)
+                    set(Calendar.DAY_OF_MONTH, 1)
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
                     set(Calendar.MILLISECOND, 0)
                 }
-                if (occurrence.timeInMillis !in start until end) return emptyList()
-                if (occurrence.timeInMillis < todayMidnight.timeInMillis) return emptyList()
-
-                val periodKey = periodKey(recurring.frequency, occurrence)
-                val exclusionKey = "${recurring.id}|$periodKey"
-                if (recurring.lastProcessedPeriodKey == periodKey ||
-                    exclusionKey in excludedPeriodKeys ||
-                    exclusionKey in materializedPeriodKeys
-                ) {
-                    return emptyList()
+                while (cursor.timeInMillis < end) {
+                    val month = cursor.get(Calendar.MONTH) + 1
+                    if (recurring.frequency != RecurringFrequency.ANNUAL || recurring.dueMonth == month) {
+                        val occurrence = occurrenceInMonth(cursor, recurring.dueDay)
+                        if (occurrence.timeInMillis in start until end &&
+                            occurrence.timeInMillis >= todayMidnight.timeInMillis
+                        ) {
+                            result += occurrence
+                        }
+                    }
+                    cursor.add(Calendar.MONTH, 1)
                 }
-
-                result += projectedTransaction(recurring, occurrence, periodKey)
             }
 
             RecurringFrequency.WEEKLY -> {
-                val maxDays = Calendar.getInstance().apply { timeInMillis = start }
-                    .getActualMaximum(Calendar.DAY_OF_MONTH)
-                for (day in 1..maxDays) {
-                    val occurrence = Calendar.getInstance().apply {
-                        timeInMillis = start
-                        set(Calendar.DAY_OF_MONTH, day)
-                        set(Calendar.HOUR_OF_DAY, 12)
-                        set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0)
-                        set(Calendar.MILLISECOND, 0)
+                val cursor = Calendar.getInstance().apply {
+                    timeInMillis = start
+                    set(Calendar.HOUR_OF_DAY, 12)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
+                while (cursor.timeInMillis < end) {
+                    if (cursor.get(Calendar.DAY_OF_WEEK) == recurring.dueDay &&
+                        cursor.timeInMillis >= todayMidnight.timeInMillis
+                    ) {
+                        result += cursor.clone() as Calendar
                     }
-                    if (occurrence.timeInMillis >= end) break
-                    if (occurrence.get(Calendar.DAY_OF_WEEK) != recurring.dueDay) continue
-                    if (occurrence.timeInMillis < todayMidnight.timeInMillis) continue
-                    if (recurring.lastProcessedPeriodKey ==
-                        periodKey(recurring.frequency, occurrence)
-                    ) continue
-                    val periodKey = periodKey(recurring.frequency, occurrence)
-                    val recurringPeriodKey = "${recurring.id}|$periodKey"
-                    if (recurringPeriodKey in excludedPeriodKeys ||
-                        recurringPeriodKey in materializedPeriodKeys
-                    ) continue
-                    result += projectedTransaction(
-                        recurring,
-                        occurrence,
-                        periodKey
-                    )
+                    cursor.add(Calendar.DAY_OF_MONTH, 1)
                 }
             }
         }
         return result
     }
+
+    private fun occurrenceInMonth(month: Calendar, dueDay: Int): Calendar =
+        Calendar.getInstance().apply {
+            timeInMillis = month.timeInMillis
+            set(Calendar.DAY_OF_MONTH, minOf(dueDay, getActualMaximum(Calendar.DAY_OF_MONTH)))
+            set(Calendar.HOUR_OF_DAY, 12)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
 
     private fun projectedTransaction(
         recurring: RecurringTransactionEntity,

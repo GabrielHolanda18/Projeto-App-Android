@@ -51,6 +51,38 @@ class AppDatabaseMigrationTest {
         migrated.close()
     }
 
+    @Test
+    @Throws(IOException::class)
+    fun migrate4To5CreatesInitialRecurringVersion() {
+        val database = helper.createDatabase(TEST_DB_NAME_V4, 4)
+        database.execSQL(
+            "INSERT INTO recurring_transactions " +
+                "(id, name, amount, dueDay, dueMonth, category, type, frequency, active, " +
+                "lastProcessedPeriodKey, lastProcessedAt, createdAt) VALUES " +
+                "('recurring-4', 'Salario', 81100, 5, NULL, 'Salario', 'INCOME', 'MONTHLY', " +
+                "1, NULL, NULL, 1735776000000)"
+        )
+        database.close()
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB_NAME_V4,
+            5,
+            true,
+            AppDatabase.MIGRATION_4_5
+        )
+
+        migrated.query(
+            "SELECT name, amount, effectiveAt FROM recurring_transaction_versions " +
+                "WHERE recurringId = 'recurring-4'"
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("Salario", cursor.getString(0))
+            assertEquals(81100L, cursor.getLong(1))
+            assertEquals(1735776000000L, cursor.getLong(2))
+        }
+        migrated.close()
+    }
+
     private fun insertLegacyData(database: SupportSQLiteDatabase) {
         database.execSQL(
             "INSERT INTO transactions " +
@@ -69,5 +101,6 @@ class AppDatabaseMigrationTest {
 
     companion object {
         private const val TEST_DB_NAME = "migration-test.db"
+        private const val TEST_DB_NAME_V4 = "migration-test-v4.db"
     }
 }

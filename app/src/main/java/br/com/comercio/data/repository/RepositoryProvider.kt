@@ -23,6 +23,7 @@ object RepositoryProvider {
             transactionDao = database.transactionDao(),
             transactionReportDao = database.transactionReportDao(),
             recurringDao = database.recurringTransactionDao(),
+            recurringVersionDao = database.recurringTransactionVersionDao(),
             recurringExclusionDao = database.recurringExclusionDao()
         )
     }
@@ -31,6 +32,7 @@ object RepositoryProvider {
         val database = AppDatabase.getInstance(context.applicationContext)
         return RecurringTransactionRepositoryImpl(
             recurringDao = database.recurringTransactionDao(),
+            versionDao = database.recurringTransactionVersionDao(),
             transactionDao = database.transactionDao(),
             exclusionDao = database.recurringExclusionDao(),
             database = database

@@ -3,10 +3,12 @@ package br.com.comercio.data.repository
 import androidx.room.withTransaction
 import br.com.comercio.data.local.database.dao.RecurringExclusionDao
 import br.com.comercio.data.local.database.dao.RecurringTransactionDao
+import br.com.comercio.data.local.database.dao.RecurringTransactionVersionDao
 import br.com.comercio.data.local.database.dao.TransactionDao
 import br.com.comercio.data.local.database.AppDatabase
 import br.com.comercio.data.model.RecurringExclusionEntity
 import br.com.comercio.data.model.RecurringTransactionEntity
+import br.com.comercio.data.model.RecurringTransactionVersionEntity
 import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.domain.recurring.RecurringDescription
 import br.com.comercio.domain.recurring.RecurringPeriodKey
@@ -14,21 +16,32 @@ import br.com.comercio.domain.repository.RecurringTransactionRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.withContext
 
 class RecurringTransactionRepositoryImpl(
     private val recurringDao: RecurringTransactionDao,
+    private val versionDao: RecurringTransactionVersionDao,
     private val transactionDao: TransactionDao,
     private val exclusionDao: RecurringExclusionDao,
     private val database: AppDatabase
 ) : RecurringTransactionRepository {
 
-    override fun observeAll(): Flow<List<RecurringTransactionEntity>> = recurringDao.observeAll()
+    override fun observeAll(): Flow<List<RecurringTransactionEntity>> =
+        recurringDao.observeAll().combine(versionDao.observeAll()) { templates, versions ->
+            mergeCurrentVersions(templates, versions)
+        }
 
-    override fun observeActive(): Flow<List<RecurringTransactionEntity>> = recurringDao.observeActive()
+    override fun observeActive(): Flow<List<RecurringTransactionEntity>> =
+        recurringDao.observeActive().combine(versionDao.observeAll()) { templates, versions ->
+            mergeCurrentVersions(templates, versions)
+        }
 
     override suspend fun getById(id: String): RecurringTransactionEntity? =
         withContext(Dispatchers.IO) { recurringDao.getById(id) }
+
+    override suspend fun getVersionAt(id: String, timestamp: Long): RecurringTransactionVersionEntity? =
+        withContext(Dispatchers.IO) { versionDao.getAt(id, timestamp) }
 
     override suspend fun getActive(): List<RecurringTransactionEntity> =
         withContext(Dispatchers.IO) { recurringDao.getActive() }
@@ -37,7 +50,13 @@ class RecurringTransactionRepositoryImpl(
         withContext(Dispatchers.IO) { recurringDao.getActiveDue(dayOfMonth, dayOfWeek) }
 
     override suspend fun insert(entity: RecurringTransactionEntity): Long =
-        withContext(Dispatchers.IO) { recurringDao.insert(entity) }
+        withContext(Dispatchers.IO) {
+            database.withTransaction {
+                val id = recurringDao.insert(entity)
+                versionDao.insert(RecurringTransactionVersionEntity.from(entity, entity.createdAt))
+                id
+            }
+        }
 
     override suspend fun update(entity: RecurringTransactionEntity) =
         withContext(Dispatchers.IO) { recurringDao.update(entity) }
@@ -46,6 +65,7 @@ class RecurringTransactionRepositoryImpl(
         withContext(Dispatchers.IO) {
             database.withTransaction {
                 exclusionDao.deleteByRecurringId(id)
+                versionDao.deleteByRecurringId(id)
                 recurringDao.deleteById(id)
             }
         }
@@ -67,12 +87,14 @@ class RecurringTransactionRepositoryImpl(
                 ) {
                     false
                 } else {
+                    val effective = versionDao.getAt(entity.id, processedAt)
+                        ?.asRecurring(entity) ?: entity
                     transactionDao.insert(
                         TransactionEntity.create(
-                            type = entity.type,
-                            amount = entity.amount,
-                            category = entity.category,
-                            description = RecurringDescription.generated(entity.name),
+                            type = effective.type,
+                            amount = effective.amount,
+                            category = effective.category,
+                            description = RecurringDescription.generated(effective.name),
                             recurringTransactionId = entity.id,
                             recurringPeriodKey = periodKey
                         )
@@ -96,12 +118,14 @@ class RecurringTransactionRepositoryImpl(
                 ) {
                     false
                 } else {
+                    val effective = versionDao.getAt(entity.id, timestamp)
+                        ?.asRecurring(entity) ?: entity
                     transactionDao.insert(
                         TransactionEntity.create(
-                            type = entity.type,
-                            amount = entity.amount,
-                            category = entity.category,
-                            description = RecurringDescription.generated(entity.name),
+                            type = effective.type,
+                            amount = effective.amount,
+                            category = effective.category,
+                            description = RecurringDescription.generated(effective.name),
                             recurringTransactionId = entity.id,
                             recurringPeriodKey = periodKey
                         )
@@ -129,13 +153,15 @@ class RecurringTransactionRepositoryImpl(
             ) {
                 false
             } else {
+                val effective = versionDao.getAt(entity.id, timestamp)
+                    ?.asRecurring(entity) ?: entity
                 transactionDao.insert(
                     TransactionEntity.create(
-                        type = entity.type,
-                        amount = entity.amount,
-                        category = entity.category,
+                        type = effective.type,
+                        amount = effective.amount,
+                        category = effective.category,
                         timestamp = timestamp,
-                        description = RecurringDescription.generated(entity.name),
+                        description = RecurringDescription.generated(effective.name),
                         recurringTransactionId = entity.id,
                         recurringPeriodKey = periodKey
                     )
@@ -154,6 +180,7 @@ class RecurringTransactionRepositoryImpl(
     ) = withContext(Dispatchers.IO) {
         database.withTransaction {
             recurringDao.insert(template)
+            versionDao.insert(RecurringTransactionVersionEntity.from(template, template.createdAt))
             transactionDao.insert(transaction)
         }
         TransactionInvalidation.signal()
@@ -166,6 +193,7 @@ class RecurringTransactionRepositoryImpl(
         database.withTransaction {
             transactionDao.update(transaction)
             recurringDao.insert(template)
+            versionDao.insert(RecurringTransactionVersionEntity.from(template, template.createdAt))
         }
         TransactionInvalidation.signal()
     }
@@ -177,9 +205,27 @@ class RecurringTransactionRepositoryImpl(
         database.withTransaction {
             transactionDao.update(transaction)
             recurringDao.update(template)
+            versionDao.insert(RecurringTransactionVersionEntity.from(template, template.createdAt))
         }
         TransactionInvalidation.signal()
     }
+
+    override suspend fun updateTransactionAndVersion(
+        transaction: TransactionEntity,
+        version: RecurringTransactionVersionEntity
+    ) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            transactionDao.update(transaction)
+            versionDao.insert(version)
+        }
+        TransactionInvalidation.signal()
+    }
+
+    override suspend fun updateVersion(version: RecurringTransactionVersionEntity) =
+        withContext(Dispatchers.IO) {
+            versionDao.insert(version)
+            TransactionInvalidation.signal()
+        }
 
     override suspend fun updateTransactionAndDeactivateTemplate(
         transaction: TransactionEntity,
@@ -201,4 +247,19 @@ class RecurringTransactionRepositoryImpl(
         withContext(Dispatchers.IO) {
             exclusionDao.insert(RecurringExclusionEntity(recurringId, periodKey))
         }
+
+    private fun mergeCurrentVersions(
+        templates: List<RecurringTransactionEntity>,
+        versions: List<RecurringTransactionVersionEntity>
+    ): List<RecurringTransactionEntity> {
+        val now = System.currentTimeMillis()
+        return templates.map { template ->
+            versions
+                .asSequence()
+                .filter { it.recurringId == template.id && it.effectiveAt <= now }
+                .maxByOrNull { it.effectiveAt }
+                ?.asRecurring(template)
+                ?: template
+        }
+    }
 }

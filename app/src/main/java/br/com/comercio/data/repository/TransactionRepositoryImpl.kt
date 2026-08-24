@@ -5,6 +5,7 @@ import br.com.comercio.data.local.database.dao.PeriodSummary
 import br.com.comercio.data.local.database.dao.PeriodTotals
 import br.com.comercio.data.local.database.dao.RecurringExclusionDao
 import br.com.comercio.data.local.database.dao.RecurringTransactionDao
+import br.com.comercio.data.local.database.dao.RecurringTransactionVersionDao
 import br.com.comercio.data.local.database.dao.TransactionDao
 import br.com.comercio.data.local.database.dao.TransactionReportDao
 import br.com.comercio.data.model.TransactionEntity
@@ -29,6 +30,7 @@ class TransactionRepositoryImpl(
     private val transactionDao: TransactionDao,
     private val transactionReportDao: TransactionReportDao,
     private val recurringDao: RecurringTransactionDao,
+    private val recurringVersionDao: RecurringTransactionVersionDao,
     private val recurringExclusionDao: RecurringExclusionDao
 ) : TransactionRepository {
 
@@ -81,8 +83,9 @@ class TransactionRepositoryImpl(
         combine(
             transactionDao.observeBetween(start, end),
             recurringDao.observeActive(),
-            recurringExclusionDao.observeAll()
-        ) { realTransactions, recurring, exclusions ->
+            recurringExclusionDao.observeAll(),
+            recurringVersionDao.observeAll()
+        ) { realTransactions, recurring, exclusions, versions ->
             val today = Calendar.getInstance()
             val excluded = exclusions.mapTo(mutableSetOf()) {
                 "${it.recurringId}|${it.periodKey}"
@@ -95,6 +98,7 @@ class TransactionRepositoryImpl(
             val projectedRows = recurring.flatMap { rec ->
                 RecurringProjection.project(
                     recurring = rec,
+                    versions = versions,
                     start = start,
                     end = end,
                     today = today,

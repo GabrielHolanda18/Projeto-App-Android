@@ -9,12 +9,14 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import br.com.comercio.data.local.database.dao.RecurringExclusionDao
 import br.com.comercio.data.local.database.dao.RecurringTransactionDao
+import br.com.comercio.data.local.database.dao.RecurringTransactionVersionDao
 import br.com.comercio.data.local.database.dao.TransactionDao
 import br.com.comercio.data.local.database.dao.TransactionReportDao
 import br.com.comercio.data.local.security.KeyManager
 import br.com.comercio.data.model.RecurringExclusionEntity
 import br.com.comercio.data.model.RecurringFrequency
 import br.com.comercio.data.model.RecurringTransactionEntity
+import br.com.comercio.data.model.RecurringTransactionVersionEntity
 import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.domain.recurring.RecurringPeriodKey
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
@@ -26,9 +28,10 @@ import java.util.Calendar
     entities = [
         TransactionEntity::class,
         RecurringTransactionEntity::class,
+        RecurringTransactionVersionEntity::class,
         RecurringExclusionEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -39,6 +42,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun transactionReportDao(): TransactionReportDao
 
     abstract fun recurringTransactionDao(): RecurringTransactionDao
+
+    abstract fun recurringTransactionVersionDao(): RecurringTransactionVersionDao
 
     abstract fun recurringExclusionDao(): RecurringExclusionDao
 
@@ -224,6 +229,35 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `recurring_transaction_versions` (" +
+                        "`recurringId` TEXT NOT NULL, " +
+                        "`effectiveAt` INTEGER NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`amount` INTEGER NOT NULL, " +
+                        "`dueDay` INTEGER NOT NULL, " +
+                        "`dueMonth` INTEGER, " +
+                        "`category` TEXT NOT NULL, " +
+                        "`type` TEXT NOT NULL, " +
+                        "`frequency` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`recurringId`, `effectiveAt`))"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_recurring_transaction_versions_recurringId_effectiveAt` " +
+                        "ON `recurring_transaction_versions` (`recurringId`, `effectiveAt`)"
+                )
+                db.execSQL(
+                    "INSERT INTO `recurring_transaction_versions` " +
+                        "(`recurringId`, `effectiveAt`, `name`, `amount`, `dueDay`, `dueMonth`, " +
+                        "`category`, `type`, `frequency`) " +
+                        "SELECT `id`, `createdAt`, `name`, `amount`, `dueDay`, `dueMonth`, " +
+                        "`category`, `type`, `frequency` FROM `recurring_transactions`"
+                )
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: build(context).also { instance = it }
@@ -239,7 +273,7 @@ abstract class AppDatabase : RoomDatabase() {
                 DB_NAME
             )
                 .openHelperFactory(cipherFactory)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
         }
     }
