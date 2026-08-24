@@ -92,11 +92,22 @@ class AddTransactionViewModel(
     fun onPresetSelected(preset: ServicePreset) {
         _formState.update {
             it.copy(
-                type = TransactionType.EXPENSE,
+                type = preset.type,
                 categoryText = preset.category,
                 descriptionText = preset.name,
                 isRecurring = true,
                 frequency = RecurringFrequency.MONTHLY
+            )
+        }
+    }
+
+    fun onCustomPresetSelected(type: TransactionType) {
+        _formState.update {
+            it.copy(
+                type = type,
+                categoryText = "",
+                descriptionText = "",
+                isRecurring = true
             )
         }
     }

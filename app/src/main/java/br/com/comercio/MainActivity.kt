@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,13 +38,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
+import br.com.comercio.data.local.database.AppDatabase
 import br.com.comercio.data.repository.RepositoryProvider
+import br.com.comercio.data.local.preferences.ThemePreferenceStore
 import br.com.comercio.domain.repository.AppSecurityRepository
 import br.com.comercio.domain.repository.EstablishmentRepository
 import br.com.comercio.presentation.ComercioApp
 import br.com.comercio.presentation.theme.ComercioTheme
 import br.com.comercio.presentation.ui.common.UserErrorMessage
 import br.com.comercio.presentation.ui.setup.InitialSetupScreen
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : FragmentActivity() {
 
@@ -52,10 +60,14 @@ class MainActivity : FragmentActivity() {
     private var setupErrorMessage by mutableStateOf<String?>(null)
     private var initialSetupName by mutableStateOf("")
     private var canUseProtection by mutableStateOf(true)
+    private var isDarkTheme by mutableStateOf(false)
     private var protectionEnabled = true
     private var stateInitialized = false
     private var authenticationMessage by mutableStateOf("Confirme sua identidade para acessar os lançamentos")
     private var authenticationInProgress = false
+    private var databaseInitializationInProgress by mutableStateOf(false)
+    private var isDatabaseReady by mutableStateOf(false)
+    private var databaseErrorMessage by mutableStateOf<String?>(null)
     private var lastAuthenticatedAt = 0L
     private lateinit var establishmentRepository: EstablishmentRepository
     private lateinit var securityRepository: AppSecurityRepository
@@ -71,18 +83,9 @@ class MainActivity : FragmentActivity() {
             WindowManager.LayoutParams.FLAG_SECURE
         )
         initializeAppState()
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(
-                scrim = android.graphics.Color.TRANSPARENT,
-                darkScrim = android.graphics.Color.TRANSPARENT
-            ),
-            navigationBarStyle = SystemBarStyle.light(
-                scrim = android.graphics.Color.TRANSPARENT,
-                darkScrim = android.graphics.Color.TRANSPARENT
-            )
-        )
+        applySystemBarStyle()
         setContent {
-            ComercioTheme {
+            ComercioTheme(darkTheme = isDarkTheme) {
                 if (needsInitialSetup) {
                     InitialSetupScreen(
                         initialName = initialSetupName,
@@ -90,8 +93,17 @@ class MainActivity : FragmentActivity() {
                         errorMessage = setupErrorMessage,
                         onFinish = ::completeInitialSetup
                     )
+                } else if (isAuthenticated && isDatabaseReady) {
+                    ComercioApp(
+                        isDarkTheme = isDarkTheme,
+                        onDarkThemeChanged = ::updateDarkTheme
+                    )
                 } else if (isAuthenticated) {
-                    ComercioApp()
+                    DatabasePreparationScreen(
+                        isLoading = databaseInitializationInProgress,
+                        errorMessage = databaseErrorMessage,
+                        onRetry = ::prepareDatabase
+                    )
                 } else {
                     LockedScreen(
                         message = authenticationMessage,
@@ -121,6 +133,7 @@ class MainActivity : FragmentActivity() {
         if (authenticationInProgress || isFinishing || needsInitialSetup) return
         if (!protectionEnabled) {
             isAuthenticated = true
+            prepareDatabase()
             return
         }
 
@@ -138,6 +151,7 @@ class MainActivity : FragmentActivity() {
                         authenticationInProgress = false
                         lastAuthenticatedAt = SystemClock.elapsedRealtime()
                         isAuthenticated = true
+                        prepareDatabase()
                     }
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
@@ -160,6 +174,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun initializeAppState() {
+        isDarkTheme = ThemePreferenceStore.isDarkThemeEnabled(this)
         establishmentRepository = RepositoryProvider.provideEstablishmentRepository(this)
         securityRepository = RepositoryProvider.provideAppSecurityRepository(this)
         canUseProtection = securityRepository.canUseDeviceProtection()
@@ -183,6 +198,27 @@ class MainActivity : FragmentActivity() {
         protectionEnabled = securityRepository.isProtectionEnabled()
         isAuthenticated = !needsInitialSetup && !protectionEnabled
         stateInitialized = true
+    }
+
+    private fun updateDarkTheme(enabled: Boolean) {
+        if (!ThemePreferenceStore.setDarkThemeEnabled(this, enabled)) return
+        isDarkTheme = enabled
+        applySystemBarStyle()
+    }
+
+    private fun applySystemBarStyle() {
+        val style = if (isDarkTheme) {
+            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(
+                scrim = android.graphics.Color.TRANSPARENT,
+                darkScrim = android.graphics.Color.TRANSPARENT
+            )
+        }
+        enableEdgeToEdge(
+            statusBarStyle = style,
+            navigationBarStyle = style
+        )
     }
 
     private fun completeInitialSetup(name: String, protection: Boolean) {
@@ -209,7 +245,74 @@ class MainActivity : FragmentActivity() {
         setupErrorMessage = null
         needsInitialSetup = false
         isAuthenticated = !protection
-        if (protection) window.decorView.post { authenticate() }
+        if (protection) {
+            window.decorView.post { authenticate() }
+        } else {
+            prepareDatabase()
+        }
+    }
+
+    private fun prepareDatabase() {
+        if (!isAuthenticated || isDatabaseReady || databaseInitializationInProgress) return
+
+        databaseInitializationInProgress = true
+        databaseErrorMessage = null
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    AppDatabase.getInstance(applicationContext).openHelper.writableDatabase
+                }
+                isDatabaseReady = true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                databaseErrorMessage = UserErrorMessage.from(
+                    failure,
+                    "Não foi possível abrir seus dados protegidos."
+                )
+            } finally {
+                databaseInitializationInProgress = false
+            }
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun DatabasePreparationScreen(
+    isLoading: Boolean,
+    errorMessage: String?,
+    onRetry: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .systemBarsPadding()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            if (isLoading) {
+                CircularProgressIndicator()
+                Text(
+                    text = "Preparando seus dados protegidos…",
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center
+                )
+            } else {
+                Text(
+                    text = errorMessage ?: "Não foi possível preparar seus dados.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center
+                )
+                Button(onClick = onRetry) {
+                    Text("Tentar novamente")
+                }
+            }
+        }
     }
 }
 

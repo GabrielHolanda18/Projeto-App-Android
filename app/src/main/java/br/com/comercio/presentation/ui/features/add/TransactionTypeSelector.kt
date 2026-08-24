@@ -11,12 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import br.com.comercio.data.model.TransactionType
 import br.com.comercio.presentation.theme.DisabledContent
-import br.com.comercio.presentation.theme.ExpenseContainer
-import br.com.comercio.presentation.theme.IncomeContainer
-import br.com.comercio.presentation.theme.NeutralOutline
-import br.com.comercio.presentation.theme.NeutralSurfaceVariant
-import br.com.comercio.presentation.theme.OnExpenseContainer
-import br.com.comercio.presentation.theme.OnIncomeContainer
+import br.com.comercio.presentation.theme.comercioColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -25,6 +20,7 @@ fun TransactionTypeSelector(
     onSelect: (TransactionType) -> Unit,
     enabled: Boolean
 ) {
+    val semanticColors = MaterialTheme.comercioColors
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
         TransactionType.entries.forEachIndexed { index, type ->
             val isIncome = type == TransactionType.INCOME
@@ -37,16 +33,18 @@ fun TransactionTypeSelector(
                 ),
                 enabled = enabled,
                 colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = if (isIncome) IncomeContainer else ExpenseContainer,
-                    activeContentColor = if (isIncome) OnIncomeContainer else OnExpenseContainer,
-                    inactiveContainerColor = NeutralSurfaceVariant,
+                    activeContainerColor = if (isIncome) semanticColors.incomeContainer else semanticColors.expenseContainer,
+                    activeContentColor = if (isIncome) semanticColors.onIncomeContainer else semanticColors.onExpenseContainer,
+                    activeBorderColor = if (isIncome) semanticColors.income else semanticColors.expense,
+                    inactiveContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                     inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    disabledActiveContainerColor = NeutralSurfaceVariant,
+                    inactiveBorderColor = MaterialTheme.colorScheme.outline,
+                    disabledActiveContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                     disabledActiveContentColor = DisabledContent,
-                    disabledActiveBorderColor = NeutralOutline,
-                    disabledInactiveContainerColor = NeutralSurfaceVariant,
+                    disabledActiveBorderColor = MaterialTheme.colorScheme.outline,
+                    disabledInactiveContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                     disabledInactiveContentColor = DisabledContent,
-                    disabledInactiveBorderColor = NeutralOutline
+                    disabledInactiveBorderColor = MaterialTheme.colorScheme.outline
                 )
             ) {
                 Text(if (isIncome) "Entrada" else "Saída")

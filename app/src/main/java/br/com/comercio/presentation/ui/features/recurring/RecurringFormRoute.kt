@@ -53,10 +53,10 @@ fun RecurringFormRoute(
         onFrequencyChanged = viewModel::onFrequencyChanged,
         onDueDayChanged = viewModel::onDueDayChanged,
         onDueMonthChanged = viewModel::onDueMonthChanged,
-        onCreateInitialOccurrenceChanged = viewModel::onCreateInitialOccurrenceChanged,
         onPresetSelected = viewModel::onPresetSelected,
         onCustomPresetSelected = viewModel::onCustomPresetSelected,
         onSubmit = viewModel::submit,
+        onInitialOccurrenceSelected = viewModel::chooseInitialOccurrence,
         onEditStartSelected = viewModel::chooseEditStart
     )
 }

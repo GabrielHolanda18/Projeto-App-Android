@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import br.com.comercio.R
 
 const val ESTABLISHMENT_ROUTE = "establishment"
+const val ADD_ROUTE = "add?editId={editId}&type={type}"
 const val RECURRING_ROUTE = "recurring"
 const val RECURRING_FORM_ROUTE = "recurring/new"
 const val RECURRING_EDIT_ROUTE = "recurring/edit?editId={editId}"

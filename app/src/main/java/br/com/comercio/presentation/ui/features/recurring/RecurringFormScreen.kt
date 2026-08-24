@@ -2,7 +2,6 @@ package br.com.comercio.presentation.ui.features.recurring
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,7 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Business
@@ -20,7 +19,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,14 +32,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import br.com.comercio.data.model.RecurringFrequency
 import br.com.comercio.data.model.TransactionType
-import br.com.comercio.presentation.theme.OnPrimary
 import br.com.comercio.presentation.ui.features.add.components.CategoryDropdown
 import br.com.comercio.presentation.ui.features.add.components.FormTextField
+import br.com.comercio.presentation.ui.features.add.components.ServicePresetChips
 import br.com.comercio.presentation.ui.features.add.TransactionTypeSelector
 import br.com.comercio.presentation.ui.features.recurring.components.DueDaySelector
 import br.com.comercio.presentation.ui.features.recurring.components.RecurringFrequencySelector
 import br.com.comercio.presentation.ui.features.recurring.components.ServicePreset
-import br.com.comercio.presentation.ui.features.recurring.components.ServicePresetRow
 import br.com.comercio.presentation.ui.features.recurring.components.ServicePresets
 import kotlinx.coroutines.launch
 
@@ -58,10 +55,10 @@ fun RecurringFormScreen(
     onFrequencyChanged: (RecurringFrequency) -> Unit,
     onDueDayChanged: (Int) -> Unit,
     onDueMonthChanged: (Int) -> Unit,
-    onCreateInitialOccurrenceChanged: (Boolean) -> Unit,
     onPresetSelected: (ServicePreset) -> Unit,
     onCustomPresetSelected: (TransactionType) -> Unit,
     onSubmit: () -> Unit,
+    onInitialOccurrenceSelected: (Boolean) -> Unit,
     onEditStartSelected: (RecurringEditStart) -> Unit
 ) {
     val saving = uiState is RecurringUiState.Saving
@@ -85,10 +82,7 @@ fun RecurringFormScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                if (editing) "Editar recorrência" else "Nova recorrência",
-                style = MaterialTheme.typography.headlineSmall
-            )
+            Spacer(modifier = Modifier.height(24.dp))
 
             TransactionTypeSelector(
                 selected = formState.type,
@@ -96,33 +90,39 @@ fun RecurringFormScreen(
                 enabled = !saving
             )
 
-            Text("Sugestões rápidas", style = MaterialTheme.typography.labelLarge)
-            Text(
-                "Deslize para ver mais opções ou escolha Personalizado.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            ServicePresetRow(
-                presets = if (formState.type == TransactionType.INCOME) {
-                    ServicePresets.income
-                } else {
-                    ServicePresets.expenses
-                },
-                onPresetSelected = { preset ->
-                    onPresetSelected(preset)
-                    scope.launch {
-                        valueBringIntoViewRequester.bringIntoView()
-                        valueFocusRequester.requestFocus()
-                    }
-                },
-                onCustomSelected = {
-                    onCustomPresetSelected(formState.type)
-                    scope.launch {
-                        nameBringIntoViewRequester.bringIntoView()
-                        nameFocusRequester.requestFocus()
-                    }
-                }
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Sugestões rápidas", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    "Escolha uma sugestão ou use Personalizado.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                ServicePresetChips(
+                    presets = if (formState.type == TransactionType.INCOME) {
+                        ServicePresets.income
+                    } else {
+                        ServicePresets.expenses
+                    },
+                    onPresetSelected = { preset ->
+                        onPresetSelected(preset)
+                        scope.launch {
+                            valueBringIntoViewRequester.bringIntoView()
+                            valueFocusRequester.requestFocus()
+                        }
+                    },
+                    onCustomSelected = {
+                        onCustomPresetSelected(formState.type)
+                        scope.launch {
+                            nameBringIntoViewRequester.bringIntoView()
+                            nameFocusRequester.requestFocus()
+                        }
+                    },
+                    enabled = !saving
+                )
+            }
 
             FormTextField(
                 value = formState.name,
@@ -166,26 +166,6 @@ fun RecurringFormScreen(
                 onDueMonthChanged = onDueMonthChanged
             )
 
-            if (!editing) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Criar o primeiro lançamento agora")
-                        Text(
-                            "Também registra este valor no histórico de hoje",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = formState.createInitialOccurrence,
-                        onCheckedChange = onCreateInitialOccurrenceChanged,
-                        enabled = !saving
-                    )
-                }
-            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -197,13 +177,13 @@ fun RecurringFormScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .height(56.dp),
-            shape = RoundedCornerShape(16.dp)
+            shape = CircleShape
         ) {
             if (saving) {
                 CircularProgressIndicator(
                     modifier = Modifier.height(24.dp),
                     strokeWidth = 2.dp,
-                    color = OnPrimary
+                    color = MaterialTheme.colorScheme.onPrimary
                 )
             } else {
                 Text(if (editing) "Atualizar" else "Salvar")
@@ -228,6 +208,28 @@ fun RecurringFormScreen(
             dismissButton = {
                 TextButton(onClick = { onEditStartSelected(RecurringEditStart.NEXT_MONTH) }) {
                     Text("Próximo mês")
+                }
+            }
+        )
+    }
+
+    if (uiState is RecurringUiState.AwaitingInitialOccurrenceChoice) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("Criar lançamento neste mês?") },
+            text = {
+                Text(
+                    "Você quer registrar o primeiro lançamento agora ou iniciar esta recorrência somente no próximo mês?"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { onInitialOccurrenceSelected(true) }) {
+                    Text("Criar agora")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { onInitialOccurrenceSelected(false) }) {
+                    Text("Começar no próximo mês")
                 }
             }
         )

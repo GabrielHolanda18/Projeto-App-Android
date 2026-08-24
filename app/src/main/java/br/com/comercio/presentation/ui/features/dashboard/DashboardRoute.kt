@@ -11,6 +11,8 @@ import br.com.comercio.presentation.ui.common.UiState
 @Composable
 fun DashboardRoute(
     snackbarHostState: SnackbarHostState,
+    onIncomeClick: () -> Unit,
+    onExpenseClick: () -> Unit,
     viewModel: DashboardViewModel = viewModel(factory = DashboardViewModel.Factory)
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -23,6 +25,8 @@ fun DashboardRoute(
     DashboardScreen(
         uiState = uiState,
         selectedIndex = selectedPeriod.ordinal,
-        onPeriodSelected = viewModel::selectPeriod
+        onPeriodSelected = viewModel::selectPeriod,
+        onIncomeClick = onIncomeClick,
+        onExpenseClick = onExpenseClick
     )
 }

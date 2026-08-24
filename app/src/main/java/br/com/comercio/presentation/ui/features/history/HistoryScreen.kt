@@ -18,7 +18,9 @@ import br.com.comercio.presentation.ui.features.dashboard.PeriodTabRow
 fun HistoryScreen(
     uiState: UiState<Map<String, List<TransactionListItem>>>,
     selectedPeriod: MonthPeriod,
+    canLoadMore: Boolean,
     onPeriodSelected: (MonthPeriod) -> Unit,
+    onLoadMore: () -> Unit,
     onEditTransaction: (String) -> Unit,
     onDeleteTransaction: (TransactionListItem) -> Unit,
     onConfirmProjection: (TransactionListItem) -> Unit
@@ -47,6 +49,8 @@ fun HistoryScreen(
                 } else {
                     TransactionListUI(
                         groups = grouped,
+                        canLoadMore = canLoadMore,
+                        onLoadMore = onLoadMore,
                         onEdit = onEditTransaction,
                         onDelete = onDeleteTransaction,
                         onConfirmProjection = onConfirmProjection

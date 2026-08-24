@@ -3,6 +3,8 @@
     <string name="app_name">Finanças</string>
     <string name="nav_dashboard">Início</string>
     <string name="nav_add">Adicionar</string>
+    <string name="top_new_transaction">Nova Transação</string>
+    <string name="top_new_recurring">Nova Recorrência</string>
     <string name="nav_history">Histórico</string>
     <string name="nav_establishment">Configurações</string>
     <string name="nav_recurring">Recorrências</string>

@@ -10,8 +10,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 @Composable
 fun EstablishmentRoute(
     snackbarHostState: SnackbarHostState,
-    onNavigateBack: () -> Unit,
-    onNameSaved: () -> Unit,
+    isDarkTheme: Boolean = false,
+    onDarkThemeChanged: (Boolean) -> Unit = {},
     viewModel: EstablishmentViewModel = viewModel(factory = EstablishmentViewModel.Factory)
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -20,18 +20,17 @@ fun EstablishmentRoute(
     LaunchedEffect(uiState) {
         when {
             errorMessage != null -> snackbarHostState.showSnackbar(errorMessage)
-            uiState.saved -> {
-                viewModel.onSavedHandled()
-                onNavigateBack()
-                onNameSaved()
-            }
+            uiState.saved -> Unit
         }
     }
 
     EstablishmentScreen(
         uiState = uiState,
+        isDarkTheme = isDarkTheme,
+        onDarkThemeChanged = onDarkThemeChanged,
         onNameChange = viewModel::onNameChange,
         onSave = viewModel::onSave,
+        onSavedHandled = viewModel::onSavedHandled,
         onProtectionChanged = viewModel::onProtectionChanged
     )
 }

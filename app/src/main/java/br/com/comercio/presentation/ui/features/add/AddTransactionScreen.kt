@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,8 +17,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.Edit
@@ -30,24 +34,27 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import br.com.comercio.data.model.RecurringFrequency
 import br.com.comercio.data.model.TransactionType
-import br.com.comercio.presentation.theme.NeutralSurfaceVariant
-import br.com.comercio.presentation.theme.OnPrimary
-import br.com.comercio.presentation.theme.Primary
 import br.com.comercio.presentation.ui.features.add.components.CategoryDropdown
 import br.com.comercio.presentation.ui.features.add.components.FormTextField
 import br.com.comercio.presentation.ui.features.add.components.FrequencyDropdown
-import br.com.comercio.presentation.ui.features.add.components.ServicePresetChips
 import br.com.comercio.presentation.ui.features.recurring.components.DueDaySelector
 import br.com.comercio.presentation.ui.features.recurring.components.ServicePreset
 import br.com.comercio.presentation.ui.features.recurring.RecurringEditStart
+import br.com.comercio.presentation.ui.features.add.components.ServicePresetChips
+import br.com.comercio.presentation.ui.features.recurring.components.ServicePresets
+import kotlinx.coroutines.launch
 
 @Composable
 fun AddTransactionScreen(
@@ -64,6 +71,7 @@ fun AddTransactionScreen(
     onDueDayChanged: (Int) -> Unit,
     onDueMonthChanged: (Int) -> Unit,
     onPresetSelected: (ServicePreset) -> Unit,
+    onCustomPresetSelected: (TransactionType) -> Unit,
     onSubmit: () -> Unit,
     onRecurringEditScopeSelected: (RecurringEditScope) -> Unit,
     onRecurringEditStartSelected: (RecurringEditStart) -> Unit,
@@ -71,6 +79,11 @@ fun AddTransactionScreen(
 ) {
     val errors = (uiState as? AddTransactionUiState.ValidationError)?.errors.orEmpty()
     val saving = uiState is AddTransactionUiState.Saving
+    val scope = rememberCoroutineScope()
+    val amountFocusRequester = remember { FocusRequester() }
+    val descriptionFocusRequester = remember { FocusRequester() }
+    val amountBringIntoViewRequester = remember { BringIntoViewRequester() }
+    val descriptionBringIntoViewRequester = remember { BringIntoViewRequester() }
     val amountError = errors.firstNotNullOfOrNull {
         when (it) {
             TransactionValidationError.InvalidAmount -> "Valor inválido"
@@ -108,15 +121,49 @@ fun AddTransactionScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Spacer(modifier = Modifier.height(24.dp))
-            Text(
-                text = if (isEditing) "Editar transação" else "Nova transação",
-                style = MaterialTheme.typography.headlineSmall
-            )
             TransactionTypeSelector(
                 selected = formState.type,
                 onSelect = onTypeSelected,
                 enabled = !saving
             )
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Sugestões rápidas",
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Text(
+                    text = "Escolha uma sugestão ou use Personalizado.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                ServicePresetChips(
+                    presets = if (formState.type == TransactionType.INCOME) {
+                        ServicePresets.income
+                    } else {
+                        ServicePresets.expenses
+                    },
+                    onPresetSelected = { preset ->
+                        onPresetSelected(preset)
+                        scope.launch {
+                            amountBringIntoViewRequester.bringIntoView()
+                            amountFocusRequester.requestFocus()
+                        }
+                    },
+                    onCustomSelected = {
+                        onCustomPresetSelected(formState.type)
+                        scope.launch {
+                            descriptionBringIntoViewRequester.bringIntoView()
+                            descriptionFocusRequester.requestFocus()
+                        }
+                    },
+                    enabled = !saving
+                )
+            }
+
             FormTextField(
                 value = formState.amountText,
                 onValueChange = onAmountChanged,
@@ -124,7 +171,10 @@ fun AddTransactionScreen(
                 errorMessage = amountError,
                 keyboardType = KeyboardType.Decimal,
                 leadingIcon = Icons.Filled.AttachMoney,
-                prefixText = "R$"
+                prefixText = "R$",
+                modifier = Modifier
+                    .bringIntoViewRequester(amountBringIntoViewRequester)
+                    .focusRequester(amountFocusRequester)
             )
             CategoryDropdown(
                 value = formState.categoryText,
@@ -139,7 +189,10 @@ fun AddTransactionScreen(
                 label = "Descrição (opcional)",
                 imeAction = ImeAction.Done,
                 singleLine = false,
-                leadingIcon = Icons.Filled.Edit
+                leadingIcon = Icons.Filled.Edit,
+                modifier = Modifier
+                    .bringIntoViewRequester(descriptionBringIntoViewRequester)
+                    .focusRequester(descriptionFocusRequester)
             )
 
             RecurringToggle(
@@ -157,12 +210,6 @@ fun AddTransactionScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    if (!isEditing) {
-                        ServicePresetChips(
-                            onPresetSelected = onPresetSelected,
-                            enabled = !saving
-                        )
-                    }
                     FrequencyDropdown(
                         selected = formState.frequency,
                         onSelect = onFrequencyChanged,
@@ -189,13 +236,13 @@ fun AddTransactionScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .height(56.dp),
-            shape = RoundedCornerShape(16.dp)
+            shape = CircleShape
         ) {
             if (saving) {
                 CircularProgressIndicator(
                     modifier = Modifier.height(24.dp),
                     strokeWidth = 2.dp,
-                    color = OnPrimary
+                    color = MaterialTheme.colorScheme.onPrimary
                 )
             } else {
                 Text(if (isEditing) "Atualizar" else "Salvar")
@@ -263,8 +310,14 @@ private fun RecurringToggle(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .border(
+                width = 1.dp,
+                color = if (checked) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.outline,
+                shape = RoundedCornerShape(16.dp)
+            )
             .clip(RoundedCornerShape(16.dp))
-            .background(NeutralSurfaceVariant)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -286,8 +339,8 @@ private fun RecurringToggle(
             onCheckedChange = onCheckedChange,
             enabled = enabled,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = OnPrimary,
-                checkedTrackColor = Primary
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                checkedTrackColor = MaterialTheme.colorScheme.primary
             )
         )
     }

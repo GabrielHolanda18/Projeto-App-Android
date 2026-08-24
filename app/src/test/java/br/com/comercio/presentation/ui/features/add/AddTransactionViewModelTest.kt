@@ -4,6 +4,7 @@ import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.model.TransactionType
 import br.com.comercio.domain.repository.RecurringTransactionRepository
 import br.com.comercio.domain.repository.TransactionRepository
+import br.com.comercio.presentation.ui.features.recurring.components.ServicePresets
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -151,5 +152,38 @@ class AddTransactionViewModelTest {
 
         coVerify(exactly = 1) { repository.insert(any()) }
         assertTrue(viewModel.uiState.value is AddTransactionUiState.Saved)
+    }
+
+    @Test
+    fun selectingIncomePresetKeepsIncomeTypeAndMakesTransactionRecurring() {
+        val repository = mockk<TransactionRepository>()
+        val recurringRepository = mockk<RecurringTransactionRepository>()
+        every { repository.observeCategories() } returns flowOf(emptyList())
+        val viewModel = AddTransactionViewModel(repository, recurringRepository)
+
+        viewModel.onPresetSelected(ServicePresets.income.first { it.name == "Salário" })
+
+        assertEquals(TransactionType.INCOME, viewModel.formState.value.type)
+        assertEquals("Salário", viewModel.formState.value.categoryText)
+        assertEquals("Salário", viewModel.formState.value.descriptionText)
+        assertTrue(viewModel.formState.value.isRecurring)
+    }
+
+    @Test
+    fun selectingCustomPresetClearsDescriptionAndCategoryButPreservesAmountAndType() {
+        val repository = mockk<TransactionRepository>()
+        val recurringRepository = mockk<RecurringTransactionRepository>()
+        every { repository.observeCategories() } returns flowOf(emptyList())
+        val viewModel = AddTransactionViewModel(repository, recurringRepository)
+
+        viewModel.onPresetSelected(ServicePresets.expenses.first { it.name == "Netflix" })
+        viewModel.onAmountChanged("49,90")
+        viewModel.onCustomPresetSelected(TransactionType.EXPENSE)
+
+        assertEquals("", viewModel.formState.value.categoryText)
+        assertEquals("", viewModel.formState.value.descriptionText)
+        assertEquals("49,90", viewModel.formState.value.amountText)
+        assertEquals(TransactionType.EXPENSE, viewModel.formState.value.type)
+        assertTrue(viewModel.formState.value.isRecurring)
     }
 }

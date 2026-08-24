@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -33,6 +34,8 @@ fun RecurringScreen(
     onEdit: (String) -> Unit
 ) {
     var deleteTarget by remember { mutableStateOf<RecurringTransactionEntity?>(null) }
+    var hasShownSwipeHint by rememberSaveable { mutableStateOf(false) }
+    val swipeHintTargetId = items.firstOrNull()?.id
 
     Column(
         modifier = Modifier
@@ -65,6 +68,8 @@ fun RecurringScreen(
                 items(items, key = { it.id }) { item ->
                     RecurringItemCard(
                         item = item,
+                        shouldShowSwipeHint = !hasShownSwipeHint && item.id == swipeHintTargetId,
+                        onSwipeHintShown = { hasShownSwipeHint = true },
                         onToggleActive = { onToggleActive(item.id, !item.active) },
                         onDelete = { deleteTarget = item },
                         onEdit = { onEdit(item.id) }

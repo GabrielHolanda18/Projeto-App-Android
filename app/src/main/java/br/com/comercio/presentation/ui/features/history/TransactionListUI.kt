@@ -1,79 +1,121 @@
 package br.com.comercio.presentation.ui.features.history
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.AnchoredDraggableState
+import androidx.compose.foundation.gestures.DraggableAnchors
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.anchoredDraggable
+import androidx.compose.foundation.gestures.snapTo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.com.comercio.data.model.TransactionType
 import br.com.comercio.domain.model.TransactionListItem
-import br.com.comercio.presentation.theme.Expense
-import br.com.comercio.presentation.theme.ExpenseText
-import br.com.comercio.presentation.theme.Income
-import br.com.comercio.presentation.theme.IncomeText
+import br.com.comercio.presentation.theme.comercioColors
+import br.com.comercio.presentation.ui.common.IconActionButton
+import br.com.comercio.presentation.ui.common.categoryIconFor
 import br.com.comercio.presentation.ui.common.formatCurrency
 import java.text.SimpleDateFormat
 import java.util.Locale
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+
+private val HistoryCardShape = RoundedCornerShape(16.dp)
+
+private enum class HistoryCardSwipeValue {
+    Closed,
+    ActionsRevealed
+}
 
 @Composable
 fun TransactionListUI(
     groups: Map<String, List<TransactionListItem>>,
+    canLoadMore: Boolean,
+    onLoadMore: () -> Unit,
     onEdit: (String) -> Unit,
     onDelete: (TransactionListItem) -> Unit,
     onConfirmProjection: (TransactionListItem) -> Unit
 ) {
+    var hasShownSwipeHint by rememberSaveable { mutableStateOf(false) }
+    val swipeHintTargetId = groups.values.firstNotNullOfOrNull { rows ->
+        rows.firstOrNull()?.transaction?.id
+    }
+
     LazyColumn {
         groups.forEach { (dateLabel, items) ->
             stickyHeader(key = "group-$dateLabel") {
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 2.dp
-                ) {
+                Surface(color = MaterialTheme.colorScheme.background) {
                     Text(
                         text = dateLabel,
                         style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp)
                     )
                 }
             }
             items(items, key = { it.transaction.id }) { item ->
                 TransactionItemRow(
                     item = item,
+                    shouldShowSwipeHint = !hasShownSwipeHint &&
+                        item.transaction.id == swipeHintTargetId,
+                    onSwipeHintShown = { hasShownSwipeHint = true },
                     onEdit = { onEdit(item.transaction.id) },
                     onDelete = { onDelete(item) },
                     onConfirmProjection = { onConfirmProjection(item) }
                 )
+            }
+        }
+        if (canLoadMore) {
+            item(key = "load-more-${groups.values.sumOf { it.size }}") {
+                LaunchedEffect(Unit) { onLoadMore() }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                }
             }
         }
     }
@@ -82,119 +124,205 @@ fun TransactionListUI(
 @Composable
 private fun TransactionItemRow(
     item: TransactionListItem,
+    shouldShowSwipeHint: Boolean,
+    onSwipeHintShown: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onConfirmProjection: () -> Unit
 ) {
-    val isProjected = item.isProjected
     val transaction = item.transaction
     val isIncome = transaction.type == TransactionType.INCOME
-    val accent = if (isIncome) Income else Expense
-    val valueColor = if (isIncome) IncomeText else ExpenseText
-    val icon = categoryIcon(transaction.type, transaction.category)
-    val borderAlpha = if (isProjected) 0.4f else 1f
+    val isProjected = item.isProjected
+    val semanticColors = MaterialTheme.comercioColors
+    val accent = if (isIncome) semanticColors.income else semanticColors.expense
+    val valueColor = if (isIncome) semanticColors.incomeText else semanticColors.expenseText
+    val icon = categoryIconFor(transaction.category)
+    val actionWidth = 104.dp
+    val actionWidthPx = with(LocalDensity.current) { actionWidth.toPx() }
+    val swipeState = remember(item.transaction.id) {
+        AnchoredDraggableState(HistoryCardSwipeValue.Closed)
+    }
+    val scope = rememberCoroutineScope()
+    var animateSwipeHint by remember { mutableStateOf(false) }
+    val hintOffset = animateFloatAsState(
+        targetValue = if (animateSwipeHint) -40f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "historySwipeHint"
+    )
+    val actionBackground = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
+        Color(0xFF242424)
+    } else {
+        Color(0xFFE0E0E0)
+    }
+    LaunchedEffect(actionWidthPx, shouldShowSwipeHint) {
+        swipeState.updateAnchors(
+            DraggableAnchors {
+                HistoryCardSwipeValue.Closed at 0f
+                HistoryCardSwipeValue.ActionsRevealed at -actionWidthPx
+            }
+        )
+        if (shouldShowSwipeHint) {
+            delay(400)
+            animateSwipeHint = true
+            delay(320)
+            animateSwipeHint = false
+            onSwipeHintShown()
+        }
+    }
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.medium
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(HistoryCardShape)
     ) {
-        Row(
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(actionBackground)
+                .padding(end = 12.dp),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (isProjected) {
+                    IconActionButton(
+                        imageVector = Icons.Filled.Refresh,
+                        contentDescription = "Confirmar previsão",
+                        onClick = {
+                            onConfirmProjection()
+                            scope.launch { swipeState.snapTo(HistoryCardSwipeValue.Closed) }
+                        },
+                        tint = Color.White,
+                        containerColor = Color(0xFF616161),
+                        visualSize = 36.dp,
+                        iconSize = 18.dp,
+                        touchTargetSize = 40.dp,
+                        showBorder = false
+                    )
+                } else {
+                    IconActionButton(
+                        imageVector = Icons.Filled.Edit,
+                        contentDescription = "Editar lançamento",
+                        onClick = {
+                            onEdit()
+                            scope.launch { swipeState.snapTo(HistoryCardSwipeValue.Closed) }
+                        },
+                        tint = Color.White,
+                        containerColor = Color(0xFF616161),
+                        visualSize = 36.dp,
+                        iconSize = 18.dp,
+                        touchTargetSize = 40.dp,
+                        showBorder = false
+                    )
+                }
+
+                IconActionButton(
+                    imageVector = Icons.Filled.Delete,
+                    contentDescription = if (isProjected) {
+                        "Excluir previsão deste mês"
+                    } else {
+                        "Excluir lançamento"
+                    },
+                    onClick = {
+                        onDelete()
+                        scope.launch { swipeState.snapTo(HistoryCardSwipeValue.Closed) }
+                    },
+                    tint = Color.White,
+                    containerColor = Color.Red,
+                    visualSize = 36.dp,
+                    iconSize = 18.dp,
+                    touchTargetSize = 40.dp,
+                    showBorder = false
+                )
+            }
+        }
+
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Surface(
-                color = accent.copy(alpha = borderAlpha),
-                contentColor = Color.White,
-                shape = CircleShape,
-                modifier = Modifier.size(40.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(imageVector = icon, contentDescription = null)
-                }
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = transaction.category,
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.weight(1f)
+                .offset {
+                    val dragOffset = swipeState.offset.takeIf { !it.isNaN() } ?: 0f
+                    val currentHintOffset =
+                        if (swipeState.currentValue == HistoryCardSwipeValue.Closed) {
+                            hintOffset.value
+                        } else {
+                            0f
+                        }
+                    androidx.compose.ui.unit.IntOffset(
+                        (dragOffset + currentHintOffset).roundToInt(),
+                        0
                     )
-                    if (isProjected) {
-                        Text(
-                            text = "previsto",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier.padding(start = 8.dp)
+                }
+                .anchoredDraggable(swipeState, orientation = Orientation.Horizontal),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            shape = HistoryCardShape
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    color = accent.copy(alpha = 0.12f),
+                    contentColor = accent,
+                    shape = CircleShape,
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = accent
                         )
                     }
                 }
-                Text(
-                    text = transaction.description.ifBlank { "Sem descricao" },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = borderAlpha),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = "${if (isIncome) "+" else "-"} ${formatCurrency(transaction.amount)}",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = valueColor.copy(alpha = borderAlpha),
-                    textAlign = TextAlign.End
-                )
-                if (isProjected) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        TextButton(
-                            onClick = onConfirmProjection,
-                            contentPadding = ButtonDefaults.TextButtonContentPadding,
-                            modifier = Modifier.padding(top = 2.dp)
-                        ) {
-                            Icon(
-                                Icons.Filled.Refresh,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = "Confirmar",
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(start = 4.dp)
-                            )
-                        }
-                        IconButton(onClick = onDelete) {
-                            Icon(Icons.Filled.Delete, "Excluir previsao deste mes", Modifier.size(16.dp))
-                        }
-                    }
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        IconButton(onClick = onEdit) {
-                            Icon(Icons.Filled.Edit, "Editar", Modifier.size(16.dp))
-                        }
-                        IconButton(onClick = onDelete) {
-                            Icon(Icons.Filled.Delete, "Excluir", Modifier.size(16.dp))
-                        }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = transaction.category,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = transaction.description.ifBlank { "Sem descrição" },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = "${if (isIncome) "+" else "−"} ${formatCurrency(transaction.amount)}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = valueColor,
+                        maxLines = 1
+                    )
+                    if (isProjected) {
+                        Text(
+                            text = "Previsto",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
         }
-    }
-}
-
-private fun categoryIcon(type: TransactionType, category: String): ImageVector {
-    val key = category.lowercase().trim()
-    return when {
-        "contas" in key -> Icons.Filled.Home
-        key.contains("venda") -> Icons.Filled.ShoppingCart
-        type == TransactionType.INCOME -> Icons.Filled.KeyboardArrowUp
-        else -> Icons.Filled.KeyboardArrowDown
     }
 }
 

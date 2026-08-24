@@ -7,12 +7,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import br.com.comercio.data.model.TransactionType
 import kotlinx.coroutines.launch
 
 @Composable
 fun AddTransactionRoute(
     snackbarHostState: SnackbarHostState,
     editId: String? = null,
+    initialType: String? = null,
     onNavigateBack: () -> Unit = {},
     viewModel: AddTransactionViewModel = viewModel(factory = AddTransactionViewModel.Factory)
 ) {
@@ -22,8 +24,14 @@ fun AddTransactionRoute(
     val editing = !editId.isNullOrBlank()
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(editId) {
-        editId?.let { viewModel.loadForEdit(it) }
+    LaunchedEffect(editId, initialType) {
+        if (editId != null) {
+            viewModel.loadForEdit(editId)
+        } else {
+            initialType
+                ?.let { value -> TransactionType.entries.firstOrNull { it.name.equals(value, ignoreCase = true) } }
+                ?.let(viewModel::onTypeSelected)
+        }
     }
 
     LaunchedEffect(uiState) {
@@ -51,6 +59,7 @@ fun AddTransactionRoute(
         onDueDayChanged = viewModel::onDueDayChanged,
         onDueMonthChanged = viewModel::onDueMonthChanged,
         onPresetSelected = viewModel::onPresetSelected,
+        onCustomPresetSelected = viewModel::onCustomPresetSelected,
         onSubmit = viewModel::submit,
         onRecurringEditScopeSelected = viewModel::chooseRecurringEditScope,
         onRecurringEditStartSelected = viewModel::chooseRecurringEditStart,

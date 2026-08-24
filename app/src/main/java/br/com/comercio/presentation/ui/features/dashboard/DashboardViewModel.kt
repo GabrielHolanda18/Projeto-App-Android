@@ -9,7 +9,6 @@ import br.com.comercio.data.local.database.dao.CategoryTotal
 import br.com.comercio.data.model.TransactionType
 import br.com.comercio.data.repository.RepositoryProvider
 import br.com.comercio.domain.model.TransactionListItem
-import br.com.comercio.domain.repository.RecurringTransactionRepository
 import br.com.comercio.domain.repository.TransactionRepository
 import br.com.comercio.presentation.ui.common.MonthPeriod
 import br.com.comercio.presentation.ui.common.UiState
@@ -34,8 +33,7 @@ import kotlinx.coroutines.flow.stateIn
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DashboardViewModel(
-    private val repository: TransactionRepository,
-    private val recurringRepository: RecurringTransactionRepository
+    private val repository: TransactionRepository
 ) : ViewModel() {
 
     private val referenceMillis = System.currentTimeMillis()
@@ -186,8 +184,7 @@ class DashboardViewModel(
                     this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]
                 ) { "Application não disponível" }
                 DashboardViewModel(
-                    repository = RepositoryProvider.provideTransactionRepository(context),
-                    recurringRepository = RepositoryProvider.provideRecurringTransactionRepository(context)
+                    repository = RepositoryProvider.provideTransactionRepository(context)
                 )
             }
         }

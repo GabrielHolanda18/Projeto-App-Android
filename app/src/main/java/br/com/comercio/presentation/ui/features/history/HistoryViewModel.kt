@@ -20,11 +20,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -38,12 +40,33 @@ class HistoryViewModel(
 
     private val _selectedPeriod = MutableStateFlow(currentMonth(referenceMillis))
     val selectedPeriod: StateFlow<MonthPeriod> = _selectedPeriod.asStateFlow()
+    private val allHistoryLimit = MutableStateFlow(INITIAL_HISTORY_LIMIT)
+    private val loadedAllHistoryCount = MutableStateFlow(0)
+
+    val canLoadMore: StateFlow<Boolean> = combine(
+        _selectedPeriod,
+        allHistoryLimit,
+        loadedAllHistoryCount
+    ) { period, limit, loadedCount ->
+        period == MonthPeriod.GERAL && loadedCount >= limit
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     val uiState: StateFlow<UiState<Map<String, List<TransactionListItem>>>> =
         _selectedPeriod
             .flatMapLatest { period ->
-                val (start, end) = period.bounds(referenceMillis) ?: (0L to Long.MAX_VALUE)
-                repository.observeMonthRows(start, end)
+                if (period == MonthPeriod.GERAL) {
+                    allHistoryLimit.flatMapLatest { limit ->
+                        repository.observeLatest(limit).map { transactions ->
+                            loadedAllHistoryCount.value = transactions.size
+                            transactions.map { transaction ->
+                                TransactionListItem(transaction, isProjected = false)
+                            }
+                        }
+                    }
+                } else {
+                    val (start, end) = checkNotNull(period.bounds(referenceMillis))
+                    repository.observeMonthRows(start, end)
+                }
             }
             .distinctUntilChanged()
             .map { rows ->
@@ -65,23 +88,26 @@ class HistoryViewModel(
         _selectedPeriod.value = period
     }
 
-    fun deleteItem(item: TransactionListItem) {
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                if (item.isProjected) {
-                    val recurringId = item.recurringId ?: return@withContext
+    fun loadMore() {
+        if (!canLoadMore.value) return
+        allHistoryLimit.update { current -> current + HISTORY_PAGE_SIZE }
+    }
+
+    suspend fun deleteItem(item: TransactionListItem) {
+        withContext(Dispatchers.IO) {
+            if (item.isProjected) {
+                val recurringId = item.recurringId ?: return@withContext
+                val periodKey = item.transaction.recurringPeriodKey ?: run {
                     val template = recurringRepository.getById(recurringId)
                         ?: return@withContext
                     val calendar = java.util.Calendar.getInstance().apply {
                         timeInMillis = item.transaction.timestamp
                     }
-                    val periodKey = RecurringPeriodKey.forTimestamp(
-                        template.frequency, calendar
-                    )
-                    recurringRepository.excludePeriod(recurringId, periodKey)
-                } else {
-                    repository.deleteById(item.transaction.id)
+                    RecurringPeriodKey.forTimestamp(template.frequency, calendar)
                 }
+                recurringRepository.excludePeriod(recurringId, periodKey)
+            } else {
+                repository.deleteById(item.transaction.id)
             }
         }
     }
@@ -97,6 +123,9 @@ class HistoryViewModel(
     }
 
     companion object {
+        private const val HISTORY_PAGE_SIZE = 200
+        private const val INITIAL_HISTORY_LIMIT = HISTORY_PAGE_SIZE
+
         private fun currentMonth(reference: Long): MonthPeriod {
             val ordinal = java.util.Calendar.getInstance()
                 .apply { timeInMillis = reference }

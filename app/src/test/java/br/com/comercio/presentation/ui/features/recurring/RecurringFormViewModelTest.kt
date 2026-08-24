@@ -16,7 +16,6 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.slot
-import java.util.Calendar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -45,7 +44,7 @@ class RecurringFormViewModelTest {
     }
 
     @Test
-    fun savesOnlyTemplateByDefault() = runTest(dispatcher) {
+    fun startsOnlyNextMonthWhenUserChoosesThatOption() = runTest(dispatcher) {
         val repository = mockk<RecurringTransactionRepository>()
         val transactionRepository = mockk<TransactionRepository>()
         every { transactionRepository.observeCategories() } returns flowOf(emptyList())
@@ -54,6 +53,8 @@ class RecurringFormViewModelTest {
 
         fillForm(viewModel)
         viewModel.submit()
+        assertTrue(viewModel.uiState.value is RecurringUiState.AwaitingInitialOccurrenceChoice)
+        viewModel.chooseInitialOccurrence(false)
         advanceUntilIdle()
 
         coVerify(exactly = 1) { repository.insert(any()) }
@@ -62,7 +63,7 @@ class RecurringFormViewModelTest {
     }
 
     @Test
-    fun createsInitialOccurrenceWhenOptionIsEnabled() = runTest(dispatcher) {
+    fun createsInitialOccurrenceWhenUserChoosesCreateNow() = runTest(dispatcher) {
         val repository = mockk<RecurringTransactionRepository>()
         val transactionRepository = mockk<TransactionRepository>()
         every { transactionRepository.observeCategories() } returns flowOf(emptyList())
@@ -70,9 +71,10 @@ class RecurringFormViewModelTest {
         val viewModel = RecurringFormViewModel(repository, transactionRepository)
 
         fillForm(viewModel)
-        viewModel.onCreateInitialOccurrenceChanged(true)
-        viewModel.onDueDayChanged(Calendar.getInstance().get(Calendar.DAY_OF_MONTH))
+        viewModel.onDueDayChanged(1)
         viewModel.submit()
+        assertTrue(viewModel.uiState.value is RecurringUiState.AwaitingInitialOccurrenceChoice)
+        viewModel.chooseInitialOccurrence(true)
         advanceUntilIdle()
 
         val transaction = slot<TransactionEntity>()
@@ -85,6 +87,8 @@ class RecurringFormViewModelTest {
         }
         assertEquals(template.captured.id, transaction.captured.recurringTransactionId)
         assertEquals("Plano de celular", transaction.captured.description)
+        assertEquals(template.captured.lastProcessedPeriodKey, transaction.captured.recurringPeriodKey)
+        assertTrue(template.captured.lastProcessedPeriodKey != null)
         assertTrue(viewModel.uiState.value is RecurringUiState.Saved)
     }
 

@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import br.com.comercio.background.RecurringDueDate
 import br.com.comercio.data.model.RecurringFrequency
 import br.com.comercio.data.model.RecurringTransactionEntity
 import br.com.comercio.data.model.RecurringTransactionVersionEntity
@@ -66,9 +65,6 @@ class RecurringFormViewModel(
 
     fun onDueDayChanged(value: Int) { _formState.update { it.copy(dueDay = value) } }
     fun onDueMonthChanged(value: Int) { _formState.update { it.copy(dueMonth = value) } }
-    fun onCreateInitialOccurrenceChanged(value: Boolean) {
-        _formState.update { it.copy(createInitialOccurrence = value) }
-    }
 
     fun onPresetSelected(preset: ServicePreset) {
         _formState.update {
@@ -133,6 +129,13 @@ class RecurringFormViewModel(
             _uiState.value = RecurringUiState.AwaitingEditStartChoice
             return
         }
+        _uiState.value = RecurringUiState.AwaitingInitialOccurrenceChoice
+    }
+
+    fun chooseInitialOccurrence(createInitialOccurrence: Boolean) {
+        if (_uiState.value !is RecurringUiState.AwaitingInitialOccurrenceChoice) return
+
+        val state = _formState.value
         _uiState.value = RecurringUiState.Saving
         viewModelScope.launch {
             try {
@@ -145,7 +148,7 @@ class RecurringFormViewModel(
                     type = state.type,
                     frequency = state.frequency
                 )
-                if (state.createInitialOccurrence) {
+                if (createInitialOccurrence) {
                     val transaction = TransactionEntity.create(
                         type = state.type,
                         amount = template.amount,
@@ -222,10 +225,6 @@ class RecurringFormViewModel(
         template: RecurringTransactionEntity
     ): Pair<TransactionEntity, RecurringTransactionEntity> {
         val calendar = Calendar.getInstance().apply { timeInMillis = transaction.timestamp }
-        if (!RecurringDueDate.isDueToday(template, calendar)) {
-            return transaction.copy(recurringTransactionId = template.id) to template
-        }
-
         val periodKey = RecurringPeriodKey.forTimestamp(template.frequency, calendar)
         return transaction.copy(
             recurringTransactionId = template.id,

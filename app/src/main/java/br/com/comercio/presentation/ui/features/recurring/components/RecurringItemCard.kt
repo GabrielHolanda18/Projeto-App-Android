@@ -1,13 +1,24 @@
 package br.com.comercio.presentation.ui.features.recurring.components
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.AnchoredDraggableState
+import androidx.compose.foundation.gestures.DraggableAnchors
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.anchoredDraggable
+import androidx.compose.foundation.gestures.snapTo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -19,128 +30,238 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import br.com.comercio.data.model.RecurringFrequency
 import br.com.comercio.data.model.RecurringTransactionEntity
 import br.com.comercio.data.model.TransactionType
 import br.com.comercio.domain.recurring.RecurringDescription
-import br.com.comercio.presentation.theme.IncomeContainer
-import br.com.comercio.presentation.theme.IncomeText
-import br.com.comercio.presentation.theme.OnIncomeContainer
-import br.com.comercio.presentation.theme.ExpenseContainer
-import br.com.comercio.presentation.theme.ExpenseText
-import br.com.comercio.presentation.theme.OnExpenseContainer
-import br.com.comercio.presentation.theme.NeutralSurfaceVariant
+import br.com.comercio.presentation.theme.comercioColors
+import br.com.comercio.presentation.ui.common.IconActionButton
 import br.com.comercio.presentation.ui.common.formatCurrency
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val WeekDays = mapOf(1 to "Dom", 2 to "Seg", 3 to "Ter", 4 to "Qua", 5 to "Qui", 6 to "Sex", 7 to "Sáb")
 private val Months = listOf("Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez")
 
+private enum class RecurringCardSwipeValue {
+    Closed,
+    ActionsRevealed
+}
+
 @Composable
 fun RecurringItemCard(
     item: RecurringTransactionEntity,
+    shouldShowSwipeHint: Boolean,
+    onSwipeHintShown: () -> Unit,
     onToggleActive: () -> Unit,
     onDelete: () -> Unit,
     onEdit: () -> Unit
 ) {
+    val semanticColors = MaterialTheme.comercioColors
     val name = RecurringDescription.withoutAutomaticSuffix(item.name)
     val preset = ServicePresets.list.firstOrNull { it.name.equals(name, ignoreCase = true) }
     val icon = preset?.icon ?: Icons.Filled.Autorenew
     val iconColor = preset?.brandColor ?: MaterialTheme.colorScheme.primary
     val isIncome = item.type == TransactionType.INCOME
-    val valueColor = if (isIncome) IncomeText else ExpenseText
-    val valueContainer = if (isIncome) IncomeContainer else ExpenseContainer
-    val valueContentColor = if (isIncome) OnIncomeContainer else OnExpenseContainer
-    val valueIcon = if (isIncome) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown
-    val typeLabel = if (isIncome) "Entrada" else "Saída"
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (item.active) MaterialTheme.colorScheme.surface
-            else MaterialTheme.colorScheme.surfaceVariant
+    val valueColor = if (isIncome) semanticColors.incomeText else semanticColors.expenseText
+    val actionWidth = 104.dp
+    val actionWidthPx = with(LocalDensity.current) { actionWidth.toPx() }
+    val swipeState = remember(item.id) {
+        AnchoredDraggableState(RecurringCardSwipeValue.Closed)
+    }
+    val scope = rememberCoroutineScope()
+    var animateSwipeHint by remember { mutableStateOf(false) }
+    val hintOffset = animateFloatAsState(
+        targetValue = if (animateSwipeHint) -40f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
         ),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(iconColor.copy(alpha = 0.12f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, contentDescription = name, tint = iconColor)
+        label = "recurringSwipeHint"
+    )
+    val actionBackground = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
+        Color(0xFF242424)
+    } else {
+        Color(0xFFE0E0E0)
+    }
+    LaunchedEffect(actionWidthPx, shouldShowSwipeHint) {
+        swipeState.updateAnchors(
+            DraggableAnchors {
+                RecurringCardSwipeValue.Closed at 0f
+                RecurringCardSwipeValue.ActionsRevealed at -actionWidthPx
             }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        color = valueContainer,
-                        contentColor = valueContentColor,
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(valueIcon, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Text(
-                                text = typeLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(start = 2.dp)
-                            )
+        )
+        if (shouldShowSwipeHint) {
+            delay(400)
+            animateSwipeHint = true
+            delay(320)
+            animateSwipeHint = false
+            onSwipeHintShown()
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .wrapContentHeight()
+            .clip(RoundedCornerShape(16.dp))
+    ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(actionBackground)
+                .padding(end = 12.dp),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IconActionButton(
+                    imageVector = Icons.Filled.Edit,
+                    contentDescription = "Editar recorrência",
+                    onClick = {
+                        onEdit()
+                        scope.launch { swipeState.snapTo(RecurringCardSwipeValue.Closed) }
+                    },
+                    tint = Color.White,
+                    containerColor = Color(0xFF616161),
+                    visualSize = 36.dp,
+                    iconSize = 18.dp,
+                    touchTargetSize = 40.dp
+                )
+                IconActionButton(
+                    imageVector = Icons.Filled.Delete,
+                    contentDescription = "Excluir recorrência",
+                    onClick = {
+                        onDelete()
+                        scope.launch { swipeState.snapTo(RecurringCardSwipeValue.Closed) }
+                    },
+                    tint = Color.White,
+                    containerColor = Color.Red,
+                    visualSize = 36.dp,
+                    iconSize = 18.dp,
+                    touchTargetSize = 40.dp
+                )
+            }
+        }
+
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(
+                width = 1.dp,
+                color = if (item.active) {
+                    if (isIncome) semanticColors.income.copy(alpha = 0.45f)
+                    else semanticColors.expense.copy(alpha = 0.45f)
+                } else {
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                }
+            ),
+            colors = CardDefaults.cardColors(
+                containerColor = if (item.active) MaterialTheme.colorScheme.surface
+                else MaterialTheme.colorScheme.surfaceVariant
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentHeight()
+                .offset {
+                    val dragOffset = swipeState.offset.takeIf { !it.isNaN() } ?: 0f
+                    val currentHintOffset =
+                        if (swipeState.currentValue == RecurringCardSwipeValue.Closed) {
+                            hintOffset.value
+                        } else {
+                            0f
                         }
-                    }
-                    Text(
-                        text = "${if (isIncome) "+" else "−"} ${formatCurrency(item.amount)}",
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = valueColor,
-                        modifier = Modifier.padding(start = 8.dp)
+                    IntOffset(
+                        (dragOffset + currentHintOffset).roundToInt(),
+                        0
                     )
                 }
-                Text(scheduleLabel(item), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(item.category, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                StatusChip(item.active)
-                Switch(checked = item.active, onCheckedChange = { onToggleActive() })
-                IconButton(onClick = onEdit) {
-                    Icon(Icons.Filled.Edit, contentDescription = "Editar")
+                .anchoredDraggable(swipeState, orientation = Orientation.Horizontal)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .wrapContentHeight()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(iconColor.copy(alpha = 0.12f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = name, tint = iconColor)
                 }
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Filled.Delete, contentDescription = "Excluir")
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = "${scheduleLabel(item)} • ${item.category}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.padding(start = 8.dp),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "${if (isIncome) "+" else "−"} ${formatCurrency(item.amount)}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = valueColor,
+                        maxLines = 1
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (item.active) "Ativa" else "Pausada",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Switch(
+                            checked = item.active,
+                            onCheckedChange = { onToggleActive() },
+                            modifier = Modifier
+                                .padding(start = 4.dp)
+                                .scale(0.82f)
+                        )
+                    }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun StatusChip(active: Boolean) {
-    Surface(
-        color = if (active) IncomeContainer else NeutralSurfaceVariant,
-        contentColor = if (active) OnIncomeContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        shape = RoundedCornerShape(50)
-    ) {
-        Text(
-            text = if (active) "Ativa" else "Pausada",
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-        )
     }
 }
 
