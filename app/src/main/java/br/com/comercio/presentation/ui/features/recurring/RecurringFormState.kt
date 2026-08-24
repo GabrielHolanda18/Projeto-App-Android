@@ -10,5 +10,6 @@ data class RecurringFormState(
     val type: TransactionType = TransactionType.EXPENSE,
     val frequency: RecurringFrequency = RecurringFrequency.MONTHLY,
     val dueDay: Int = 1,
-    val dueMonth: Int? = null
+    val dueMonth: Int? = null,
+    val createInitialOccurrence: Boolean = false
 )

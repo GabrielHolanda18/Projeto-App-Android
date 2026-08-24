@@ -4,10 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,32 +28,46 @@ import br.com.comercio.presentation.ui.features.recurring.components.RecurringIt
 fun RecurringScreen(
     items: List<RecurringTransactionEntity>,
     onToggleActive: (String, Boolean) -> Unit,
-    onDelete: (String) -> Unit
+    onDelete: (String) -> Unit,
+    onCreate: () -> Unit
 ) {
     var deleteTarget by remember { mutableStateOf<RecurringTransactionEntity?>(null) }
 
-    if (items.isEmpty()) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text("Nenhuma recorrência cadastrada", style = MaterialTheme.typography.bodyLarge)
-        }
-    } else {
-        LazyColumn(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp)
+    ) {
+        Button(
+            onClick = onCreate,
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp)
+                .fillMaxWidth()
+                .padding(top = 16.dp)
         ) {
-            items(items, key = { it.id }) { item ->
-                RecurringItemCard(
-                    item = item,
-                    onToggleActive = { onToggleActive(item.id, !item.active) },
-                    onDelete = { deleteTarget = item }
-                )
+            Text("Nova recorrência")
+        }
+
+        if (items.isEmpty()) {
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text("Nenhuma recorrência cadastrada", style = MaterialTheme.typography.bodyLarge)
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp)
+            ) {
+                items(items, key = { it.id }) { item ->
+                    RecurringItemCard(
+                        item = item,
+                        onToggleActive = { onToggleActive(item.id, !item.active) },
+                        onDelete = { deleteTarget = item }
+                    )
+                }
             }
         }
     }

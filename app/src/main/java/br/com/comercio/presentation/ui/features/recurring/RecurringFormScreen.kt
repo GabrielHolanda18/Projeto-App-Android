@@ -2,9 +2,10 @@ package br.com.comercio.presentation.ui.features.recurring
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -16,8 +17,10 @@ import androidx.compose.material.icons.filled.Business
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -44,6 +47,7 @@ fun RecurringFormScreen(
     onFrequencyChanged: (RecurringFrequency) -> Unit,
     onDueDayChanged: (Int) -> Unit,
     onDueMonthChanged: (Int) -> Unit,
+    onCreateInitialOccurrenceChanged: (Boolean) -> Unit,
     onSubmit: () -> Unit
 ) {
     val saving = uiState is RecurringUiState.Saving
@@ -114,6 +118,25 @@ fun RecurringFormScreen(
                 onDueDayChanged = onDueDayChanged,
                 onDueMonthChanged = onDueMonthChanged
             )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Criar o primeiro lançamento agora")
+                    Text(
+                        "Também registra este valor no histórico de hoje",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = formState.createInitialOccurrence,
+                    onCheckedChange = onCreateInitialOccurrenceChanged,
+                    enabled = !saving
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))

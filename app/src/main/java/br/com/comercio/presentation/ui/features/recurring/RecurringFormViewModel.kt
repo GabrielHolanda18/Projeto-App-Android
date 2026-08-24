@@ -5,14 +5,17 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import br.com.comercio.background.RecurringDueDate
 import br.com.comercio.data.model.RecurringFrequency
 import br.com.comercio.data.model.RecurringTransactionEntity
+import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.model.TransactionType
 import br.com.comercio.data.repository.RepositoryProvider
+import br.com.comercio.domain.recurring.RecurringPeriodKey
 import br.com.comercio.domain.repository.RecurringTransactionRepository
 import br.com.comercio.domain.repository.TransactionRepository
-import br.com.comercio.presentation.ui.features.add.CategorySuggestions
 import br.com.comercio.presentation.ui.common.UserErrorMessage
+import br.com.comercio.presentation.ui.features.add.CategorySuggestions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
+import java.util.Calendar
 
 class RecurringFormViewModel(
     private val repository: RecurringTransactionRepository,
@@ -58,6 +62,9 @@ class RecurringFormViewModel(
 
     fun onDueDayChanged(value: Int) { _formState.update { it.copy(dueDay = value) } }
     fun onDueMonthChanged(value: Int) { _formState.update { it.copy(dueMonth = value) } }
+    fun onCreateInitialOccurrenceChanged(value: Boolean) {
+        _formState.update { it.copy(createInitialOccurrence = value) }
+    }
 
     fun submit() {
         if (_uiState.value is RecurringUiState.Saving) return
@@ -72,17 +79,30 @@ class RecurringFormViewModel(
         _uiState.value = RecurringUiState.Saving
         viewModelScope.launch {
             try {
-                repository.insert(
-                    RecurringTransactionEntity.create(
-                        name = state.name.trim(),
-                        amount = state.amountText.replace(",", ".").trim().toBigDecimal(),
-                        dueDay = state.dueDay,
-                        dueMonth = state.dueMonth,
-                        category = state.category.trim(),
-                        type = state.type,
-                        frequency = state.frequency
-                    )
+                val template = RecurringTransactionEntity.create(
+                    name = state.name.trim(),
+                    amount = state.amountText.replace(",", ".").trim().toBigDecimal(),
+                    dueDay = state.dueDay,
+                    dueMonth = state.dueMonth,
+                    category = state.category.trim(),
+                    type = state.type,
+                    frequency = state.frequency
                 )
+                if (state.createInitialOccurrence) {
+                    val transaction = TransactionEntity.create(
+                        type = state.type,
+                        amount = template.amount,
+                        category = template.category,
+                        description = template.name
+                    )
+                    val (linkedTransaction, linkedTemplate) = linkInitialOccurrence(
+                        transaction,
+                        template
+                    )
+                    repository.insertTransactionAndTemplate(linkedTransaction, linkedTemplate)
+                } else {
+                    repository.insert(template)
+                }
                 _uiState.value = RecurringUiState.Saved
             } catch (e: CancellationException) {
                 throw e
@@ -101,6 +121,25 @@ class RecurringFormViewModel(
     fun reset() {
         _uiState.value = RecurringUiState.Idle
         _formState.value = RecurringFormState()
+    }
+
+    private fun linkInitialOccurrence(
+        transaction: TransactionEntity,
+        template: RecurringTransactionEntity
+    ): Pair<TransactionEntity, RecurringTransactionEntity> {
+        val calendar = Calendar.getInstance().apply { timeInMillis = transaction.timestamp }
+        if (!RecurringDueDate.isDueToday(template, calendar)) {
+            return transaction.copy(recurringTransactionId = template.id) to template
+        }
+
+        val periodKey = RecurringPeriodKey.forTimestamp(template.frequency, calendar)
+        return transaction.copy(
+            recurringTransactionId = template.id,
+            recurringPeriodKey = periodKey
+        ) to template.copy(
+            lastProcessedPeriodKey = periodKey,
+            lastProcessedAt = System.currentTimeMillis()
+        )
     }
 
     companion object {

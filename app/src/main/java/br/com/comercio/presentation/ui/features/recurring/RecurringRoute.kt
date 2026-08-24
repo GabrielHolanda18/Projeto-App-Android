@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 @Composable
 fun RecurringRoute(
     snackbarHostState: SnackbarHostState,
+    onCreate: () -> Unit,
     viewModel: RecurringListViewModel = viewModel(factory = RecurringListViewModel.Factory)
 ) {
     val items by viewModel.items.collectAsStateWithLifecycle()
@@ -16,6 +17,7 @@ fun RecurringRoute(
     RecurringScreen(
         items = items,
         onToggleActive = viewModel::toggleActive,
-        onDelete = viewModel::delete
+        onDelete = viewModel::delete,
+        onCreate = onCreate
     )
 }

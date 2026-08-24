@@ -25,13 +25,16 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import br.com.comercio.data.repository.RepositoryProvider
+import br.com.comercio.R
 import br.com.comercio.presentation.navigation.Destination
 import br.com.comercio.presentation.navigation.ESTABLISHMENT_ROUTE
+import br.com.comercio.presentation.navigation.RECURRING_FORM_ROUTE
 import br.com.comercio.presentation.navigation.RECURRING_ROUTE
 import br.com.comercio.presentation.ui.features.add.AddTransactionRoute
 import br.com.comercio.presentation.ui.features.dashboard.DashboardRoute
 import br.com.comercio.presentation.ui.features.establishment.EstablishmentRoute
 import br.com.comercio.presentation.ui.features.history.HistoryRoute
+import br.com.comercio.presentation.ui.features.recurring.RecurringFormRoute
 import br.com.comercio.presentation.ui.features.recurring.RecurringRoute
 
 @Composable
@@ -48,9 +51,10 @@ fun ComercioApp() {
     val currentLabel = Destination.entries
         .firstOrNull { it.route == currentRoute }
         ?.labelRes
+        ?: if (currentRoute == RECURRING_FORM_ROUTE) R.string.nav_recurring else null
     val isDashboard = currentRoute == Destination.DASHBOARD.route
     val isEstablishment = currentRoute == ESTABLISHMENT_ROUTE
-    val isRecurring = currentRoute == RECURRING_ROUTE
+    val isRecurring = currentRoute == RECURRING_ROUTE || currentRoute == RECURRING_FORM_ROUTE
 
     Scaffold(
         topBar = {
@@ -131,7 +135,14 @@ fun ComercioApp() {
             }
             composable(RECURRING_ROUTE) {
                 RecurringRoute(
-                    snackbarHostState = snackbarHostState
+                    snackbarHostState = snackbarHostState,
+                    onCreate = { navController.navigate(RECURRING_FORM_ROUTE) }
+                )
+            }
+            composable(RECURRING_FORM_ROUTE) {
+                RecurringFormRoute(
+                    snackbarHostState = snackbarHostState,
+                    onNavigateBack = { navController.popBackStack() }
                 )
             }
         }
