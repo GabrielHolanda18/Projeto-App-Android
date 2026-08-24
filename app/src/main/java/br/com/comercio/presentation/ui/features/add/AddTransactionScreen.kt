@@ -21,12 +21,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +64,7 @@ fun AddTransactionScreen(
     onDueMonthChanged: (Int) -> Unit,
     onPresetSelected: (ServicePreset) -> Unit,
     onSubmit: () -> Unit,
+    onRecurringEditScopeSelected: (RecurringEditScope) -> Unit,
     isEditing: Boolean = false
 ) {
     val errors = (uiState as? AddTransactionUiState.ValidationError)?.errors.orEmpty()
@@ -198,6 +201,34 @@ fun AddTransactionScreen(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+    }
+
+    if (uiState is AddTransactionUiState.AwaitingRecurringEditChoice) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("Editar recorrência") },
+            text = {
+                Text("Você quer alterar somente este lançamento ou também os próximos lançamentos da recorrência?")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onRecurringEditScopeSelected(RecurringEditScope.THIS_AND_FUTURE)
+                    }
+                ) {
+                    Text("Esta recorrência e os próximos")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        onRecurringEditScopeSelected(RecurringEditScope.THIS_TRANSACTION)
+                    }
+                ) {
+                    Text("Apenas este lançamento")
+                }
+            }
+        )
     }
 }
 

@@ -3,6 +3,7 @@ package br.com.comercio.presentation.ui.features.add
 import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.model.TransactionType
 import br.com.comercio.data.model.RecurringTransactionEntity
+import br.com.comercio.data.model.RecurringFrequency
 import br.com.comercio.domain.repository.RecurringTransactionRepository
 import br.com.comercio.domain.repository.TransactionRepository
 import io.mockk.coEvery
@@ -126,6 +127,86 @@ class EditTransactionViewModelTest {
         coVerify(exactly = 0) { recurringRepository.insertTransactionAndTemplate(any(), any()) }
         assertEquals(existing.id, capturedTransaction.captured.id)
         assertTrue(capturedTransaction.captured.recurringTransactionId == capturedTemplate.captured.id)
+        assertTrue(viewModel.uiState.value is AddTransactionUiState.Saved)
+    }
+
+    @Test
+    fun editingRecurringTransactionAsSingleOccurrenceDoesNotChangeTemplate() = runTest(dispatcher) {
+        val repository = mockk<TransactionRepository>()
+        val recurringRepository = mockk<RecurringTransactionRepository>()
+        every { repository.observeCategories() } returns flowOf(emptyList())
+        val template = RecurringTransactionEntity.create(
+            name = "Conta",
+            amount = BigDecimal("28.00"),
+            dueDay = 1,
+            category = "Despesas",
+            type = TransactionType.EXPENSE,
+            frequency = RecurringFrequency.MONTHLY
+        )
+        val existing = TransactionEntity.create(
+            type = TransactionType.EXPENSE,
+            amount = BigDecimal("28.00"),
+            category = "Despesas",
+            timestamp = 123L,
+            description = "Conta",
+            recurringTransactionId = template.id,
+            recurringPeriodKey = "1970-01"
+        )
+        coEvery { repository.getById(existing.id) } returns existing
+        coEvery { recurringRepository.getById(template.id) } returns template
+        coEvery { repository.update(any()) } just Runs
+        val viewModel = AddTransactionViewModel(repository, recurringRepository)
+
+        viewModel.loadForEdit(existing.id)
+        advanceUntilIdle()
+        viewModel.submit()
+        assertTrue(viewModel.uiState.value is AddTransactionUiState.AwaitingRecurringEditChoice)
+
+        viewModel.chooseRecurringEditScope(RecurringEditScope.THIS_TRANSACTION)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { repository.update(any()) }
+        coVerify(exactly = 0) { recurringRepository.updateTransactionAndTemplate(any(), any()) }
+        assertTrue(viewModel.uiState.value is AddTransactionUiState.Saved)
+    }
+
+    @Test
+    fun editingRecurringTransactionForFutureUpdatesTemplateAndCurrentOccurrence() = runTest(dispatcher) {
+        val repository = mockk<TransactionRepository>()
+        val recurringRepository = mockk<RecurringTransactionRepository>()
+        every { repository.observeCategories() } returns flowOf(emptyList())
+        val template = RecurringTransactionEntity.create(
+            name = "Conta",
+            amount = BigDecimal("28.00"),
+            dueDay = 1,
+            category = "Despesas",
+            type = TransactionType.EXPENSE,
+            frequency = RecurringFrequency.MONTHLY
+        )
+        val existing = TransactionEntity.create(
+            type = TransactionType.EXPENSE,
+            amount = BigDecimal("28.00"),
+            category = "Despesas",
+            timestamp = 123L,
+            description = "Conta",
+            recurringTransactionId = template.id,
+            recurringPeriodKey = "1970-01"
+        )
+        coEvery { repository.getById(existing.id) } returns existing
+        coEvery { recurringRepository.getById(template.id) } returns template
+        coEvery { recurringRepository.updateTransactionAndTemplate(any(), any()) } just Runs
+        val viewModel = AddTransactionViewModel(repository, recurringRepository)
+
+        viewModel.loadForEdit(existing.id)
+        advanceUntilIdle()
+        viewModel.submit()
+        viewModel.chooseRecurringEditScope(RecurringEditScope.THIS_AND_FUTURE)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) {
+            recurringRepository.updateTransactionAndTemplate(any(), any())
+        }
+        coVerify(exactly = 0) { repository.update(any()) }
         assertTrue(viewModel.uiState.value is AddTransactionUiState.Saved)
     }
 }

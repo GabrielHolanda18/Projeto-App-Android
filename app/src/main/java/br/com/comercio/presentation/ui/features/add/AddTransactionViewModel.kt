@@ -133,6 +133,14 @@ class AddTransactionViewModel(
         }
     }
     fun submit() {
+        submit(scope = null)
+    }
+
+    fun chooseRecurringEditScope(scope: RecurringEditScope) {
+        submit(scope)
+    }
+
+    private fun submit(scope: RecurringEditScope?) {
         if (_uiState.value is AddTransactionUiState.Saving) return
         val validation = TransactionValidator.validate(_formState.value)
         if (validation is TransactionValidationResult.Invalid) {
@@ -143,6 +151,12 @@ class AddTransactionViewModel(
         val validated = (validation as TransactionValidationResult.Valid).transaction
         val editingId = _formState.value.editingId
         val form = _formState.value
+        val linkedId = form.linkedRecurringId
+
+        if (scope == null && editingId != null && form.isRecurring && linkedId != null) {
+            _uiState.value = AddTransactionUiState.AwaitingRecurringEditChoice
+            return
+        }
 
         _uiState.value = AddTransactionUiState.Saving
         viewModelScope.launch {
@@ -161,20 +175,24 @@ class AddTransactionViewModel(
                         val linkedId = form.linkedRecurringId ?: existing.recurringTransactionId
 
                         if (form.isRecurring && linkedId != null) {
-                            val template = recurringRepository.getById(linkedId)
-                                ?: error("Assinatura vinculada não encontrada.")
-                            recurringRepository.updateTransactionAndTemplate(
-                                transaction = updated,
-                                template = template.copy(
-                                    name = validated.description.ifBlank { validated.category },
-                                    amount = validated.amount,
-                                    category = validated.category,
-                                    type = validated.type,
-                                    frequency = form.frequency,
-                                    dueDay = form.dueDay,
-                                    dueMonth = form.dueMonth
+                            if (scope == RecurringEditScope.THIS_TRANSACTION) {
+                                repository.update(updated)
+                            } else {
+                                val template = recurringRepository.getById(linkedId)
+                                    ?: error("Assinatura vinculada não encontrada.")
+                                recurringRepository.updateTransactionAndTemplate(
+                                    transaction = updated,
+                                    template = template.copy(
+                                        name = validated.description.ifBlank { validated.category },
+                                        amount = validated.amount,
+                                        category = validated.category,
+                                        type = validated.type,
+                                        frequency = form.frequency,
+                                        dueDay = form.dueDay,
+                                        dueMonth = form.dueMonth
+                                    )
                                 )
-                            )
+                            }
                         } else if (form.isRecurring && linkedId == null) {
                             val template = RecurringTransactionEntity.create(
                                 name = validated.description.ifBlank { validated.category },

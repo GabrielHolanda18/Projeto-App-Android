@@ -52,6 +52,7 @@ fun AddTransactionRoute(
         onDueMonthChanged = viewModel::onDueMonthChanged,
         onPresetSelected = viewModel::onPresetSelected,
         onSubmit = viewModel::submit,
+        onRecurringEditScopeSelected = viewModel::chooseRecurringEditScope,
         isEditing = editing
     )
 }

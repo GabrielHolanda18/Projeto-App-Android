@@ -6,6 +6,8 @@ sealed interface AddTransactionUiState {
 
     data object Saving : AddTransactionUiState
 
+    data object AwaitingRecurringEditChoice : AddTransactionUiState
+
     data class ValidationError(
         val errors: List<TransactionValidationError>
     ) : AddTransactionUiState
@@ -16,4 +18,9 @@ sealed interface AddTransactionUiState {
     ) : AddTransactionUiState
 
     data object Saved : AddTransactionUiState
+}
+
+enum class RecurringEditScope {
+    THIS_TRANSACTION,
+    THIS_AND_FUTURE
 }
