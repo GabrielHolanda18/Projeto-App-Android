@@ -148,7 +148,7 @@ class EditTransactionViewModelTest {
             amount = BigDecimal("28.00"),
             category = "Despesas",
             timestamp = 123L,
-            description = "Conta",
+            description = "Conta (recorrência automática) (recorrência automática)",
             recurringTransactionId = template.id,
             recurringPeriodKey = "1970-01"
         )
@@ -188,7 +188,7 @@ class EditTransactionViewModelTest {
             amount = BigDecimal("28.00"),
             category = "Despesas",
             timestamp = 123L,
-            description = "Conta",
+            description = "Conta (recorrência automática) (recorrência automática)",
             recurringTransactionId = template.id,
             recurringPeriodKey = "1970-01"
         )
@@ -199,14 +199,22 @@ class EditTransactionViewModelTest {
 
         viewModel.loadForEdit(existing.id)
         advanceUntilIdle()
+        assertEquals("Conta", viewModel.formState.value.descriptionText)
         viewModel.submit()
         viewModel.chooseRecurringEditScope(RecurringEditScope.THIS_AND_FUTURE)
         advanceUntilIdle()
 
+        val updatedTransaction = slot<TransactionEntity>()
+        val updatedTemplate = slot<RecurringTransactionEntity>()
         coVerify(exactly = 1) {
-            recurringRepository.updateTransactionAndTemplate(any(), any())
+            recurringRepository.updateTransactionAndTemplate(
+                capture(updatedTransaction),
+                capture(updatedTemplate)
+            )
         }
         coVerify(exactly = 0) { repository.update(any()) }
+        assertEquals("Conta", updatedTransaction.captured.description)
+        assertEquals("Conta", updatedTemplate.captured.name)
         assertTrue(viewModel.uiState.value is AddTransactionUiState.Saved)
     }
 }

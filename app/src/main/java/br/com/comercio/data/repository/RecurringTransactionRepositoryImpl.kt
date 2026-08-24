@@ -8,6 +8,7 @@ import br.com.comercio.data.local.database.AppDatabase
 import br.com.comercio.data.model.RecurringExclusionEntity
 import br.com.comercio.data.model.RecurringTransactionEntity
 import br.com.comercio.data.model.TransactionEntity
+import br.com.comercio.domain.recurring.RecurringDescription
 import br.com.comercio.domain.recurring.RecurringPeriodKey
 import br.com.comercio.domain.repository.RecurringTransactionRepository
 import kotlinx.coroutines.Dispatchers
@@ -71,7 +72,7 @@ class RecurringTransactionRepositoryImpl(
                             type = entity.type,
                             amount = entity.amount,
                             category = entity.category,
-                            description = "${entity.name} (recorrência automática)",
+                            description = RecurringDescription.generated(entity.name),
                             recurringTransactionId = entity.id,
                             recurringPeriodKey = periodKey
                         )
@@ -100,7 +101,7 @@ class RecurringTransactionRepositoryImpl(
                             type = entity.type,
                             amount = entity.amount,
                             category = entity.category,
-                            description = "${entity.name} (recorrência automática)",
+                            description = RecurringDescription.generated(entity.name),
                             recurringTransactionId = entity.id,
                             recurringPeriodKey = periodKey
                         )
@@ -134,7 +135,7 @@ class RecurringTransactionRepositoryImpl(
                         amount = entity.amount,
                         category = entity.category,
                         timestamp = timestamp,
-                        description = "${entity.name} (recorrência automática)",
+                        description = RecurringDescription.generated(entity.name),
                         recurringTransactionId = entity.id,
                         recurringPeriodKey = periodKey
                     )

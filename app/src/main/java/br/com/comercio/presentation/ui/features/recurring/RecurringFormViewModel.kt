@@ -12,6 +12,7 @@ import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.model.TransactionType
 import br.com.comercio.data.repository.RepositoryProvider
 import br.com.comercio.domain.recurring.RecurringPeriodKey
+import br.com.comercio.domain.recurring.RecurringDescription
 import br.com.comercio.domain.repository.RecurringTransactionRepository
 import br.com.comercio.domain.repository.TransactionRepository
 import br.com.comercio.presentation.ui.common.UserErrorMessage
@@ -80,7 +81,7 @@ class RecurringFormViewModel(
         viewModelScope.launch {
             try {
                 val template = RecurringTransactionEntity.create(
-                    name = state.name.trim(),
+                    name = RecurringDescription.withoutAutomaticSuffix(state.name),
                     amount = state.amountText.replace(",", ".").trim().toBigDecimal(),
                     dueDay = state.dueDay,
                     dueMonth = state.dueMonth,
@@ -93,7 +94,7 @@ class RecurringFormViewModel(
                         type = state.type,
                         amount = template.amount,
                         category = template.category,
-                        description = template.name
+                        description = RecurringDescription.withoutAutomaticSuffix(template.name)
                     )
                     val (linkedTransaction, linkedTemplate) = linkInitialOccurrence(
                         transaction,

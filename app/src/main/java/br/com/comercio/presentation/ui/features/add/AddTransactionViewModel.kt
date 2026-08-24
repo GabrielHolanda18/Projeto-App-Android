@@ -11,6 +11,7 @@ import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.model.TransactionType
 import br.com.comercio.data.repository.RepositoryProvider
 import br.com.comercio.background.RecurringDueDate
+import br.com.comercio.domain.recurring.RecurringDescription
 import br.com.comercio.domain.recurring.RecurringPeriodKey
 import br.com.comercio.domain.repository.RecurringTransactionRepository
 import br.com.comercio.domain.repository.TransactionRepository
@@ -115,7 +116,11 @@ class AddTransactionViewModel(
                     type = existing.type,
                     amountText = existing.amount.toPlainString(),
                     categoryText = existing.category,
-                    descriptionText = existing.description,
+                    descriptionText = if (template != null) {
+                        RecurringDescription.withoutAutomaticSuffix(existing.description)
+                    } else {
+                        existing.description
+                    },
                     editingId = existing.id,
                     isRecurring = template != null,
                     frequency = template?.frequency ?: RecurringFrequency.MONTHLY,
@@ -169,11 +174,16 @@ class AddTransactionViewModel(
                     if (editingId != null) {
                         val existing = repository.getById(editingId)
                             ?: error("Lançamento não encontrado.")
+                        val description = if (form.isRecurring || existing.recurringTransactionId != null) {
+                            RecurringDescription.withoutAutomaticSuffix(validated.description)
+                        } else {
+                            validated.description
+                        }
                         val updated = existing.copy(
                             type = validated.type,
                             amount = validated.amount,
                             category = validated.category,
-                            description = validated.description
+                            description = description
                         )
 
                         val linkedId = form.linkedRecurringId ?: existing.recurringTransactionId
@@ -187,7 +197,10 @@ class AddTransactionViewModel(
                                 recurringRepository.updateTransactionAndTemplate(
                                     transaction = updated,
                                     template = template.copy(
-                                        name = validated.description.ifBlank { validated.category },
+                                        name = RecurringDescription.templateName(
+                                            validated.description,
+                                            validated.category
+                                        ),
                                         amount = validated.amount,
                                         category = validated.category,
                                         type = validated.type,
@@ -199,7 +212,10 @@ class AddTransactionViewModel(
                             }
                         } else if (form.isRecurring && linkedId == null) {
                             val template = RecurringTransactionEntity.create(
-                                name = validated.description.ifBlank { validated.category },
+                                name = RecurringDescription.templateName(
+                                    validated.description,
+                                    validated.category
+                                ),
                                 amount = validated.amount,
                                 dueDay = form.dueDay,
                                 category = validated.category,
@@ -217,7 +233,10 @@ class AddTransactionViewModel(
                     } else {
                         if (form.isRecurring) {
                             val template = RecurringTransactionEntity.create(
-                                name = validated.description.ifBlank { validated.category },
+                                name = RecurringDescription.templateName(
+                                    validated.description,
+                                    validated.category
+                                ),
                                 amount = validated.amount,
                                 dueDay = form.dueDay,
                                 category = validated.category,
@@ -229,7 +248,9 @@ class AddTransactionViewModel(
                                 type = validated.type,
                                 amount = validated.amount,
                                 category = validated.category,
-                                description = validated.description
+                                description = RecurringDescription.withoutAutomaticSuffix(
+                                    validated.description
+                                )
                             )
                             val (linkedTransaction, linkedTemplate) = linkInitialOccurrence(transaction, template)
                             recurringRepository.insertTransactionAndTemplate(linkedTransaction, linkedTemplate)

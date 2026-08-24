@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import br.com.comercio.data.model.RecurringFrequency
 import br.com.comercio.data.model.RecurringTransactionEntity
 import br.com.comercio.data.model.TransactionType
+import br.com.comercio.domain.recurring.RecurringDescription
 import br.com.comercio.presentation.theme.IncomeContainer
 import br.com.comercio.presentation.theme.IncomeText
 import br.com.comercio.presentation.theme.OnIncomeContainer
@@ -49,7 +50,8 @@ fun RecurringItemCard(
     onToggleActive: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val preset = ServicePresets.list.firstOrNull { it.name.equals(item.name, ignoreCase = true) }
+    val name = RecurringDescription.withoutAutomaticSuffix(item.name)
+    val preset = ServicePresets.list.firstOrNull { it.name.equals(name, ignoreCase = true) }
     val icon = preset?.icon ?: Icons.Filled.Autorenew
     val iconColor = preset?.brandColor ?: MaterialTheme.colorScheme.primary
     val isIncome = item.type == TransactionType.INCOME
@@ -73,7 +75,7 @@ fun RecurringItemCard(
                     .background(iconColor.copy(alpha = 0.12f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = item.name, tint = iconColor)
+                Icon(icon, contentDescription = name, tint = iconColor)
             }
             Column(
                 modifier = Modifier
@@ -81,7 +83,7 @@ fun RecurringItemCard(
                     .padding(start = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text(item.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         color = valueContainer,

@@ -100,7 +100,7 @@ object RecurringProjection {
         amount = recurring.amount,
         category = recurring.category,
         timestamp = occurrence.timeInMillis,
-        description = "${recurring.name} (recorrência automática)",
+        description = RecurringDescription.generated(recurring.name),
         recurringTransactionId = recurring.id,
         recurringPeriodKey = periodKey
     )
