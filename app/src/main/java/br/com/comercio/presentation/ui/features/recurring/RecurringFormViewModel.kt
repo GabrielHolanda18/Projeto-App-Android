@@ -19,6 +19,7 @@ import br.com.comercio.domain.repository.RecurringTransactionRepository
 import br.com.comercio.domain.repository.TransactionRepository
 import br.com.comercio.presentation.ui.common.UserErrorMessage
 import br.com.comercio.presentation.ui.features.add.CategorySuggestions
+import br.com.comercio.presentation.ui.features.recurring.components.ServicePreset
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -67,6 +68,16 @@ class RecurringFormViewModel(
     fun onDueMonthChanged(value: Int) { _formState.update { it.copy(dueMonth = value) } }
     fun onCreateInitialOccurrenceChanged(value: Boolean) {
         _formState.update { it.copy(createInitialOccurrence = value) }
+    }
+
+    fun onPresetSelected(preset: ServicePreset) {
+        _formState.update {
+            it.copy(
+                name = preset.name,
+                category = preset.category,
+                type = preset.type
+            )
+        }
     }
 
     fun loadForEdit(id: String) {

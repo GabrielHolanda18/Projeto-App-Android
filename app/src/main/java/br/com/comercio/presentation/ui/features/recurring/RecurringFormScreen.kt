@@ -34,7 +34,9 @@ import br.com.comercio.presentation.ui.features.add.components.FormTextField
 import br.com.comercio.presentation.ui.features.add.TransactionTypeSelector
 import br.com.comercio.presentation.ui.features.recurring.components.DueDaySelector
 import br.com.comercio.presentation.ui.features.recurring.components.RecurringFrequencySelector
+import br.com.comercio.presentation.ui.features.recurring.components.ServicePreset
 import br.com.comercio.presentation.ui.features.recurring.components.ServicePresetGrid
+import br.com.comercio.presentation.ui.features.recurring.components.ServicePresets
 
 @Composable
 fun RecurringFormScreen(
@@ -50,6 +52,7 @@ fun RecurringFormScreen(
     onDueDayChanged: (Int) -> Unit,
     onDueMonthChanged: (Int) -> Unit,
     onCreateInitialOccurrenceChanged: (Boolean) -> Unit,
+    onPresetSelected: (ServicePreset) -> Unit,
     onSubmit: () -> Unit,
     onEditStartSelected: (RecurringEditStart) -> Unit
 ) {
@@ -74,17 +77,22 @@ fun RecurringFormScreen(
                 style = MaterialTheme.typography.headlineSmall
             )
 
+            Text("Entradas comuns", style = MaterialTheme.typography.labelLarge)
             ServicePresetGrid(
-                onPresetSelected = { preset ->
-                    if (formState.name.isBlank()) onNameChanged(preset.name)
-                    if (formState.category.isBlank()) onCategoryChanged(preset.category)
-                }
+                presets = ServicePresets.income,
+                onPresetSelected = onPresetSelected
+            )
+
+            Text("Saídas comuns", style = MaterialTheme.typography.labelLarge)
+            ServicePresetGrid(
+                presets = ServicePresets.expenses,
+                onPresetSelected = onPresetSelected
             )
 
             FormTextField(
                 value = formState.name,
                 onValueChange = onNameChanged,
-                label = "Nome do serviço",
+                label = "Nome da recorrência",
                 leadingIcon = Icons.Filled.Business
             )
 

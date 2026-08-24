@@ -22,17 +22,24 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun ServicePresetGrid(
+    presets: List<ServicePreset>,
     onPresetSelected: (ServicePreset) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val rowCount = (presets.size + 3) / 4
+    val gridHeight = (rowCount * 72 + (rowCount - 1).coerceAtLeast(0) * 8).dp
+
     LazyVerticalGrid(
         columns = GridCells.Fixed(4),
-        modifier = modifier.height(232.dp),
+        modifier = modifier.height(gridHeight),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         userScrollEnabled = false
     ) {
-        items(ServicePresets.list) { preset ->
+        items(
+            items = presets,
+            key = { it.name }
+        ) { preset ->
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant,
