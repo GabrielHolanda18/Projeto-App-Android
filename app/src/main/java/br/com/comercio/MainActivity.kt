@@ -37,15 +37,28 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import br.com.comercio.data.repository.RepositoryProvider
+import br.com.comercio.domain.repository.AppSecurityRepository
+import br.com.comercio.domain.repository.EstablishmentRepository
 import br.com.comercio.presentation.ComercioApp
 import br.com.comercio.presentation.theme.ComercioTheme
+import br.com.comercio.presentation.ui.common.UserErrorMessage
+import br.com.comercio.presentation.ui.setup.InitialSetupScreen
 
 class MainActivity : FragmentActivity() {
 
     private var isAuthenticated by mutableStateOf(false)
+    private var needsInitialSetup by mutableStateOf(false)
+    private var setupErrorMessage by mutableStateOf<String?>(null)
+    private var initialSetupName by mutableStateOf("")
+    private var canUseProtection by mutableStateOf(true)
+    private var protectionEnabled = true
+    private var stateInitialized = false
     private var authenticationMessage by mutableStateOf("Confirme sua identidade para acessar os lançamentos")
     private var authenticationInProgress = false
     private var lastAuthenticatedAt = 0L
+    private lateinit var establishmentRepository: EstablishmentRepository
+    private lateinit var securityRepository: AppSecurityRepository
 
     companion object {
         private const val AUTHENTICATION_TIMEOUT_MILLIS = 5 * 60 * 1000L
@@ -57,6 +70,7 @@ class MainActivity : FragmentActivity() {
             WindowManager.LayoutParams.FLAG_SECURE,
             WindowManager.LayoutParams.FLAG_SECURE
         )
+        initializeAppState()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(
                 scrim = android.graphics.Color.TRANSPARENT,
@@ -69,7 +83,14 @@ class MainActivity : FragmentActivity() {
         )
         setContent {
             ComercioTheme {
-                if (isAuthenticated) {
+                if (needsInitialSetup) {
+                    InitialSetupScreen(
+                        initialName = initialSetupName,
+                        canUseProtection = canUseProtection,
+                        errorMessage = setupErrorMessage,
+                        onFinish = ::completeInitialSetup
+                    )
+                } else if (isAuthenticated) {
                     ComercioApp()
                 } else {
                     LockedScreen(
@@ -79,18 +100,29 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
-        window.decorView.post { authenticate() }
+        if (!needsInitialSetup) {
+            window.decorView.post { authenticate() }
+        }
     }
 
     override fun onResume() {
         super.onResume()
-        if (SystemClock.elapsedRealtime() - lastAuthenticatedAt >= AUTHENTICATION_TIMEOUT_MILLIS) {
+        if (stateInitialized && !needsInitialSetup) {
+            protectionEnabled = securityRepository.isProtectionEnabled()
+        }
+        if (stateInitialized && !needsInitialSetup && protectionEnabled &&
+            SystemClock.elapsedRealtime() - lastAuthenticatedAt >= AUTHENTICATION_TIMEOUT_MILLIS
+        ) {
             authenticate()
         }
     }
 
     private fun authenticate() {
-        if (authenticationInProgress || isFinishing) return
+        if (authenticationInProgress || isFinishing || needsInitialSetup) return
+        if (!protectionEnabled) {
+            isAuthenticated = true
+            return
+        }
 
         val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
             BiometricManager.Authenticators.DEVICE_CREDENTIAL
@@ -125,6 +157,59 @@ class MainActivity : FragmentActivity() {
             isAuthenticated = false
             authenticationMessage = "Configure uma biometria ou bloqueio de tela para continuar."
         }
+    }
+
+    private fun initializeAppState() {
+        establishmentRepository = RepositoryProvider.provideEstablishmentRepository(this)
+        securityRepository = RepositoryProvider.provideAppSecurityRepository(this)
+        canUseProtection = securityRepository.canUseDeviceProtection()
+        initialSetupName = establishmentRepository.read().orEmpty()
+
+        if (!securityRepository.isSetupCompleted()) {
+            if (initialSetupName.isBlank()) {
+                needsInitialSetup = true
+            } else {
+                securityRepository.completeSetup(protectionEnabled = true)
+                    .onFailure { cause ->
+                        needsInitialSetup = true
+                        setupErrorMessage = UserErrorMessage.from(
+                            cause,
+                            "Não foi possível concluir a configuração inicial."
+                        )
+                    }
+            }
+        }
+
+        protectionEnabled = securityRepository.isProtectionEnabled()
+        isAuthenticated = !needsInitialSetup && !protectionEnabled
+        stateInitialized = true
+    }
+
+    private fun completeInitialSetup(name: String, protection: Boolean) {
+        establishmentRepository.save(name)
+            .onFailure { cause ->
+                setupErrorMessage = UserErrorMessage.from(
+                    cause,
+                    "Não foi possível salvar o nome das suas finanças."
+                )
+                return
+            }
+
+        securityRepository.completeSetup(protection)
+            .onFailure { cause ->
+                setupErrorMessage = UserErrorMessage.from(
+                    cause,
+                    "Não foi possível salvar a preferência de proteção."
+                )
+                return
+            }
+
+        initialSetupName = name
+        protectionEnabled = protection
+        setupErrorMessage = null
+        needsInitialSetup = false
+        isAuthenticated = !protection
+        if (protection) window.decorView.post { authenticate() }
     }
 }
 
