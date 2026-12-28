@@ -3,8 +3,23 @@ package br.com.comercio.presentation.ui.features.metrics
 import br.com.comercio.data.model.CategoryBudgetEntity
 import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.model.TransactionType
+import br.com.comercio.domain.repository.CategoryBudgetRepository
+import br.com.comercio.domain.repository.TransactionRepository
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import java.io.IOException
 import java.math.BigDecimal
 import java.util.Calendar
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -119,12 +134,19 @@ class CategoryBudgetProgressTest {
         assertEquals(50_050L, CategoryBudgetProgressMapper.parseBudgetLimitToCents("500.50"))
         assertEquals(125_075L, CategoryBudgetProgressMapper.parseBudgetLimitToCents("1.250,75"))
         assertEquals(80_000L, CategoryBudgetProgressMapper.parseBudgetLimitToCents("R$ 800,00"))
+        assertEquals(150_000L, CategoryBudgetProgressMapper.parseBudgetLimitToCents("1.500"))
+        assertEquals(150_000L, CategoryBudgetProgressMapper.parseBudgetLimitToCents("R$ 1.500"))
+        assertEquals(1_250_000L, CategoryBudgetProgressMapper.parseBudgetLimitToCents("12.500"))
+        assertEquals(100_000_000L, CategoryBudgetProgressMapper.parseBudgetLimitToCents("1.000.000"))
 
         assertNull(CategoryBudgetProgressMapper.parseBudgetLimitToCents(""))
         assertNull(CategoryBudgetProgressMapper.parseBudgetLimitToCents("0"))
         assertNull(CategoryBudgetProgressMapper.parseBudgetLimitToCents("0,00"))
+        assertNull(CategoryBudgetProgressMapper.parseBudgetLimitToCents("0.000"))
         assertNull(CategoryBudgetProgressMapper.parseBudgetLimitToCents("-100"))
+        assertNull(CategoryBudgetProgressMapper.parseBudgetLimitToCents("-1.500"))
         assertNull(CategoryBudgetProgressMapper.parseBudgetLimitToCents("10,123"))
+        assertNull(CategoryBudgetProgressMapper.parseBudgetLimitToCents("1.2345"))
         assertNull(CategoryBudgetProgressMapper.parseBudgetLimitToCents("abc"))
 
         assertEquals("800,00", CategoryBudgetProgressMapper.formatCentsForInput(80_000L))
@@ -159,6 +181,47 @@ class CategoryBudgetProgressTest {
     @Test(expected = IllegalArgumentException::class)
     fun categoryBudgetEntityRejectsBlankCategory() {
         CategoryBudgetEntity("   ", monthlyLimitCents = 10_000L, updatedAt = 1L)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun saveAndDeleteBudgetPropagateFriendlyErrorsAndDoNotSwallowCancellation() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val transactionRepository = mockk<TransactionRepository>()
+            every { transactionRepository.observeBetween(any(), any()) } returns emptyFlow()
+            every { transactionRepository.observeCategories() } returns emptyFlow()
+
+            val budgetRepository = mockk<CategoryBudgetRepository>()
+            every { budgetRepository.observeAll() } returns emptyFlow()
+            coEvery { budgetRepository.upsert("Alimentação", 100_000L, any()) } throws IOException("disk full")
+            coEvery { budgetRepository.delete("Alimentação") } throws IllegalStateException("db error")
+
+            val viewModel = MetricsViewModel(
+                repository = transactionRepository,
+                budgetRepository = budgetRepository
+            )
+
+            viewModel.saveBudget("Alimentação", 100_000L)
+            advanceUntilIdle()
+            assertEquals("Não foi possível acessar o armazenamento. Tente novamente.", viewModel.errorMessage.value)
+
+            viewModel.clearError()
+            assertNull(viewModel.errorMessage.value)
+
+            viewModel.deleteBudget("Alimentação")
+            advanceUntilIdle()
+            assertEquals("Não foi possível remover a meta.", viewModel.errorMessage.value)
+
+            viewModel.clearError()
+            coEvery { budgetRepository.upsert("Transporte", 50_000L, any()) } throws CancellationException("cancelled")
+            viewModel.saveBudget("Transporte", 50_000L)
+            advanceUntilIdle()
+            assertNull(viewModel.errorMessage.value)
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 
     private fun tx(

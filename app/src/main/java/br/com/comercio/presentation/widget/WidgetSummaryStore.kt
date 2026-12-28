@@ -1,6 +1,7 @@
 package br.com.comercio.presentation.widget
 
 import android.content.Context
+import br.com.comercio.data.local.preferences.AppSecurityPreferences
 import br.com.comercio.presentation.ui.common.MASKED_CURRENCY_TEXT
 import java.math.BigDecimal
 import java.text.NumberFormat
@@ -34,14 +35,56 @@ object WidgetSummaryStore {
     private const val KEY_PRIVACY_ENABLED = "widget_privacy_enabled"
     private const val KEY_UPDATED_AT = "widget_updated_at"
 
-    fun save(context: Context, snapshot: WidgetSummarySnapshot): Boolean =
-        preferences(context).edit()
-            .putString(KEY_BALANCE, snapshot.balance.toPlainString())
-            .putString(KEY_INCOME, snapshot.income.toPlainString())
-            .putString(KEY_EXPENSE, snapshot.expense.toPlainString())
-            .putBoolean(KEY_PRIVACY_ENABLED, snapshot.privacyEnabled)
-            .putLong(KEY_UPDATED_AT, snapshot.updatedAtMillis)
-            .commit()
+    internal data class PersistedWidgetSummary(
+        val balance: String?,
+        val income: String?,
+        val expense: String?,
+        val privacyEnabled: Boolean,
+        val updatedAtMillis: Long
+    )
+
+    internal fun shouldRedact(protectionEnabled: Boolean, privacyEnabled: Boolean): Boolean =
+        protectionEnabled || privacyEnabled
+
+    internal fun toPersistedSummary(
+        snapshot: WidgetSummarySnapshot,
+        protectionEnabled: Boolean
+    ): PersistedWidgetSummary {
+        val redacted = shouldRedact(
+            protectionEnabled = protectionEnabled,
+            privacyEnabled = snapshot.privacyEnabled
+        )
+        return PersistedWidgetSummary(
+            balance = if (redacted) null else snapshot.balance.toPlainString(),
+            income = if (redacted) null else snapshot.income.toPlainString(),
+            expense = if (redacted) null else snapshot.expense.toPlainString(),
+            privacyEnabled = snapshot.privacyEnabled,
+            updatedAtMillis = snapshot.updatedAtMillis
+        )
+    }
+
+    fun save(
+        context: Context,
+        snapshot: WidgetSummarySnapshot,
+        protectionEnabled: Boolean = AppSecurityPreferences.isProtectionEnabled(context)
+    ): Boolean {
+        val persisted = toPersistedSummary(snapshot, protectionEnabled)
+        val editor = preferences(context).edit()
+            .putBoolean(KEY_PRIVACY_ENABLED, persisted.privacyEnabled)
+            .putLong(KEY_UPDATED_AT, persisted.updatedAtMillis)
+        if (persisted.balance == null || persisted.income == null || persisted.expense == null) {
+            editor
+                .remove(KEY_BALANCE)
+                .remove(KEY_INCOME)
+                .remove(KEY_EXPENSE)
+        } else {
+            editor
+                .putString(KEY_BALANCE, persisted.balance)
+                .putString(KEY_INCOME, persisted.income)
+                .putString(KEY_EXPENSE, persisted.expense)
+        }
+        return editor.commit()
+    }
 
     fun read(context: Context): WidgetSummarySnapshot? {
         val prefs = preferences(context)
@@ -58,10 +101,25 @@ object WidgetSummaryStore {
     fun isPrivacyEnabled(context: Context): Boolean =
         preferences(context).getBoolean(KEY_PRIVACY_ENABLED, false)
 
-    fun setPrivacyEnabled(context: Context, enabled: Boolean): Boolean =
-        preferences(context).edit()
+    fun setPrivacyEnabled(context: Context, enabled: Boolean) {
+        val editor = preferences(context).edit()
             .putBoolean(KEY_PRIVACY_ENABLED, enabled)
-            .commit()
+        if (enabled) {
+            editor
+                .remove(KEY_BALANCE)
+                .remove(KEY_INCOME)
+                .remove(KEY_EXPENSE)
+        }
+        editor.apply()
+    }
+
+    fun clearFinancialValues(context: Context) {
+        preferences(context).edit()
+            .remove(KEY_BALANCE)
+            .remove(KEY_INCOME)
+            .remove(KEY_EXPENSE)
+            .apply()
+    }
 
     fun clear(context: Context): Boolean =
         preferences(context).edit()

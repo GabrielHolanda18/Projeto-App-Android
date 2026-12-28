@@ -55,6 +55,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import br.com.comercio.R
+import br.com.comercio.data.local.preferences.AppSecurityPreferences
 import br.com.comercio.data.repository.RepositoryProvider
 import br.com.comercio.presentation.navigation.ADD_ROUTE
 import br.com.comercio.presentation.navigation.Destination
@@ -90,6 +91,8 @@ fun ComercioApp(
     val currentDestination = backStackEntry?.destination
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val currentRoute = currentDestination?.route?.substringBefore("?")
+    val isEstablishment = currentRoute == ESTABLISHMENT_ROUTE
     var privacyMode by rememberSaveable {
         mutableStateOf(WidgetSummaryStore.isPrivacyEnabled(context))
     }
@@ -103,7 +106,7 @@ fun ComercioApp(
         }
     }
 
-    LaunchedEffect(context) {
+    LaunchedEffect(context, privacyMode, isEstablishment) {
         try {
             val (monthStart, monthEnd) = WidgetUpdater.currentMonthBounds()
             RepositoryProvider.provideTransactionRepository(context)
@@ -111,11 +114,13 @@ fun ComercioApp(
                 .flowOn(Dispatchers.IO)
                 .collect { totals ->
                     withContext(Dispatchers.IO) {
+                        val protectionEnabled = AppSecurityPreferences.isProtectionEnabled(context)
                         WidgetUpdater.updateSummary(
                             context = context,
                             balance = totals.net,
                             income = totals.totalIncome,
-                            expense = totals.totalExpense
+                            expense = totals.totalExpense,
+                            protectionEnabled = protectionEnabled
                         )
                     }
                 }
@@ -128,7 +133,6 @@ fun ComercioApp(
     val establishmentName = remember(currentDestination?.route) {
         mutableStateOf(RepositoryProvider.provideEstablishmentRepository(context).read())
     }
-    val currentRoute = currentDestination?.route?.substringBefore("?")
     val currentLabel = Destination.entries
         .firstOrNull { it.route == currentRoute }
         ?.labelRes
@@ -139,7 +143,6 @@ fun ComercioApp(
         Destination.entries.filter { it.showInBottomBar }
     }
     val isDashboard = currentRoute == Destination.DASHBOARD.route
-    val isEstablishment = currentRoute == ESTABLISHMENT_ROUTE
     val isAdd = currentRoute == Destination.ADD.route
     val isNewRecurring = currentRoute == RECURRING_FORM_ROUTE
     val isRecurringForm = isNewRecurring || currentRoute == "recurring/edit"
@@ -257,7 +260,7 @@ fun ComercioApp(
                         HistoryRoute(snackbarHostState, navController)
                     }
                     composable(Destination.METRICS.route) {
-                        MetricsRoute()
+                        MetricsRoute(snackbarHostState = snackbarHostState)
                     }
                     composable(ESTABLISHMENT_ROUTE) {
                         EstablishmentRoute(

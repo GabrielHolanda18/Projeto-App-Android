@@ -31,12 +31,13 @@ class EstablishmentViewModel(
         _uiState.update { it.copy(input = value, error = null) }
     }
 
-    fun onProtectionChanged(enabled: Boolean) {
+    fun onProtectionChanged(enabled: Boolean, onSuccess: () -> Unit = {}) {
         if (_uiState.value.protectionEnabled == enabled) return
 
         securityRepository.setProtectionEnabled(enabled)
             .onSuccess {
                 _uiState.update { it.copy(protectionEnabled = enabled, error = null) }
+                onSuccess()
             }
             .onFailure { cause ->
                 _uiState.update {

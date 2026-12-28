@@ -229,6 +229,30 @@ class ReceiptParserTest {
         }
     }
 
+    @Test
+    fun capsRawTextBeforeRunningRegexes() {
+        val padding = "X".repeat(ReceiptParser.MAX_RAW_TEXT_LENGTH)
+        val rawWithTailAfterLimit = buildString {
+            append("PADARIA CENTRAL\n")
+            append("TOTAL R$ 15,00\n")
+            append(padding)
+            append("\nTOTAL A PAGAR R$ 999,99\n")
+            append("FARMACIA DROGASIL\n")
+        }
+
+        val parsed = ReceiptParser.parse(rawWithTailAfterLimit)
+
+        assertEquals(BigDecimal("15.00"), parsed.amount)
+        assertEquals(1500L, parsed.amountCents)
+        assertEquals("PADARIA CENTRAL", parsed.description)
+        assertEquals("Alimentação", parsed.suggestedCategory)
+
+        val onlyAfterLimit = padding + "\nTOTAL A PAGAR R$ 500,00\nSUPERMERCADO EXTRA\n"
+        val parsedEmpty = ReceiptParser.parse(onlyAfterLimit)
+        assertNull(parsedEmpty.amount)
+        assertNull(parsedEmpty.suggestedCategory)
+    }
+
     private fun assertDateEquals(
         dateMillis: Long?,
         year: Int,

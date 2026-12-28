@@ -34,7 +34,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Run unit tests and debug build
-        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
+        run: |
+          chmod +x ./gradlew
+          ./gradlew testDebugUnitTest assembleDebug --no-daemon
 
       - name: Upload unit test report on failure
         if: failure()

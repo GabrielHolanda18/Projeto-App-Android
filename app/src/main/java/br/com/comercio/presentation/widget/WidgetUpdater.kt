@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import br.com.comercio.data.local.preferences.AppSecurityPreferences
 import java.math.BigDecimal
 import java.util.Calendar
 import java.util.TimeZone
@@ -16,6 +17,7 @@ object WidgetUpdater {
         income: BigDecimal,
         expense: BigDecimal,
         privacyEnabled: Boolean = WidgetSummaryStore.isPrivacyEnabled(context),
+        protectionEnabled: Boolean = AppSecurityPreferences.isProtectionEnabled(context),
         updatedAtMillis: Long = System.currentTimeMillis()
     ) {
         val appContext = context.applicationContext
@@ -27,7 +29,8 @@ object WidgetUpdater {
                 expense = expense,
                 privacyEnabled = privacyEnabled,
                 updatedAtMillis = updatedAtMillis
-            )
+            ),
+            protectionEnabled = protectionEnabled
         )
         requestUpdate(appContext)
     }
@@ -35,6 +38,14 @@ object WidgetUpdater {
     fun updatePrivacy(context: Context, privacyEnabled: Boolean) {
         val appContext = context.applicationContext
         WidgetSummaryStore.setPrivacyEnabled(appContext, privacyEnabled)
+        requestUpdate(appContext)
+    }
+
+    fun onProtectionChanged(context: Context, protectionEnabled: Boolean) {
+        val appContext = context.applicationContext
+        if (protectionEnabled) {
+            WidgetSummaryStore.clearFinancialValues(appContext)
+        }
         requestUpdate(appContext)
     }
 

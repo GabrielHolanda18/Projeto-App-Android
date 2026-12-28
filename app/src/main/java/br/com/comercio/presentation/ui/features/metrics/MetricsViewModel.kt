@@ -19,10 +19,12 @@ import java.math.RoundingMode
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.floor
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -40,6 +42,8 @@ class MetricsViewModel(
 
     private val selectedPeriod = MutableStateFlow(MetricsPeriod.SIX_MONTHS)
     private val selectedTab = MutableStateFlow(MetricsTab.FLOW)
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
     private val currentMonthLabel = CategoryBudgetProgressMapper.currentMonthLabel(referenceMillis)
 
     private val periodSnapshotFlow = selectedPeriod.flatMapLatest { period ->
@@ -106,14 +110,25 @@ class MetricsViewModel(
         selectedTab.value = tab
     }
 
+    fun clearError() {
+        _errorMessage.value = null
+    }
+
     fun saveBudget(category: String, monthlyLimitCents: Long) {
         val normalized = category.trim()
         if (normalized.isEmpty() || monthlyLimitCents <= 0L) return
         viewModelScope.launch {
-            runCatching {
+            try {
                 budgetRepository.upsert(
                     category = normalized,
                     monthlyLimitCents = monthlyLimitCents
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                _errorMessage.value = UserErrorMessage.from(
+                    e,
+                    "Não foi possível salvar a meta."
                 )
             }
         }
@@ -123,8 +138,15 @@ class MetricsViewModel(
         val normalized = category.trim()
         if (normalized.isEmpty()) return
         viewModelScope.launch {
-            runCatching {
+            try {
                 budgetRepository.delete(normalized)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                _errorMessage.value = UserErrorMessage.from(
+                    e,
+                    "Não foi possível remover a meta."
+                )
             }
         }
     }
@@ -153,6 +175,7 @@ internal object CategoryBudgetProgressMapper {
 
     private val HUNDRED = BigDecimal("100")
     private val WARNING_THRESHOLD = BigDecimal("80")
+    private val DOT_THOUSANDS_ONLY_REGEX = Regex("""^\d{1,3}(?:\.\d{3})+$""")
     private const val MAX_LIMIT_CENTS = 99_999_999_99L // R$ 999.999.999,99
 
     private val monthLabels = listOf(
@@ -314,6 +337,7 @@ internal object CategoryBudgetProgressMapper {
                 }
             }
             trimmed.contains(',') -> trimmed.replace(',', '.')
+            DOT_THOUSANDS_ONLY_REGEX.matches(trimmed) -> trimmed.replace(".", "")
             else -> trimmed
         }
 

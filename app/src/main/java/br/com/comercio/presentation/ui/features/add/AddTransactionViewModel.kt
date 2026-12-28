@@ -12,6 +12,7 @@ import br.com.comercio.data.model.RecurringTransactionEntity
 import br.com.comercio.data.model.RecurringTransactionVersionEntity
 import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.model.TransactionType
+import br.com.comercio.data.ocr.ReceiptOcrException
 import br.com.comercio.data.ocr.ReceiptOcrScanner
 import br.com.comercio.data.ocr.ReceiptTextScanner
 import br.com.comercio.data.repository.RepositoryProvider
@@ -174,6 +175,12 @@ class AddTransactionViewModel(
                 _ocrState.value = ReceiptOcrState.Success(buildOcrSuccessMessage(parsed))
             } catch (e: CancellationException) {
                 throw e
+            } catch (cause: ReceiptOcrException) {
+                _ocrState.value = ReceiptOcrState.Error(
+                    cause.message ?: "Não foi possível ler o comprovante. Tente novamente."
+                )
+            } catch (_: OutOfMemoryError) {
+                _ocrState.value = ReceiptOcrState.Error(ReceiptOcrScanner.IMAGE_TOO_LARGE_MESSAGE)
             } catch (cause: Exception) {
                 _ocrState.value = ReceiptOcrState.Error(
                     UserErrorMessage.from(

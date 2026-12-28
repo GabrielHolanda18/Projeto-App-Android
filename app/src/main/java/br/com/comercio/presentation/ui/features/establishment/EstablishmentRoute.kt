@@ -26,6 +26,7 @@ import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.repository.RepositoryProvider
 import br.com.comercio.domain.repository.TransactionRepository
 import br.com.comercio.presentation.ui.common.UserErrorMessage
+import br.com.comercio.presentation.widget.WidgetUpdater
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -116,7 +117,9 @@ fun EstablishmentRoute(
         onSavedHandled = viewModel::onSavedHandled,
         onProtectionChanged = { enabled ->
             if (enabled) {
-                viewModel.onProtectionChanged(true)
+                viewModel.onProtectionChanged(true) {
+                    WidgetUpdater.onProtectionChanged(appContext, true)
+                }
             } else {
                 val activity = context as? FragmentActivity
                 if (activity == null) {
@@ -130,7 +133,11 @@ fun EstablishmentRoute(
                         subtitle = "Confirme sua identidade para desativar a proteção do aplicativo",
                         unavailableMessage = "Configure ou confirme uma biometria/bloqueio de tela para desativar a proteção.",
                         failureMessage = "Confirmação necessária para desativar a proteção.",
-                        onAuthenticated = { viewModel.onProtectionChanged(false) },
+                        onAuthenticated = {
+                            viewModel.onProtectionChanged(false) {
+                                WidgetUpdater.onProtectionChanged(appContext, false)
+                            }
+                        },
                         onFailure = viewModel::onProtectionChangeError
                     )
                 }

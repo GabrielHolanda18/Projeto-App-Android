@@ -19,6 +19,7 @@ data class ParsedReceipt(
 
 object ReceiptParser {
 
+    internal const val MAX_RAW_TEXT_LENGTH = 20_000
     private val MAX_AMOUNT = BigDecimal("999999999999.99")
     private const val MAX_DESCRIPTION_LENGTH = 80
 
@@ -307,7 +308,13 @@ object ReceiptParser {
     fun parse(rawText: String): ParsedReceipt {
         if (rawText.isBlank()) return ParsedReceipt()
 
-        val lines = rawText
+        val boundedText = if (rawText.length > MAX_RAW_TEXT_LENGTH) {
+            rawText.take(MAX_RAW_TEXT_LENGTH)
+        } else {
+            rawText
+        }
+
+        val lines = boundedText
             .lineSequence()
             .map { it.trim() }
             .filter { it.isNotEmpty() }
@@ -319,7 +326,7 @@ object ReceiptParser {
         val amountCents = amount?.movePointRight(2)?.longValueExact()
         val dateMillis = extractDateMillis(lines)
         val description = extractDescription(lines)
-        val suggestedCategory = inferCategory(description, rawText)
+        val suggestedCategory = inferCategory(description, boundedText)
 
         return ParsedReceipt(
             amount = amount,

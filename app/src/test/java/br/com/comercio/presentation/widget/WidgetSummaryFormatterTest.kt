@@ -7,6 +7,7 @@ import java.util.Calendar
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -155,6 +156,54 @@ class WidgetSummaryFormatterTest {
         val (start, end) = WidgetUpdater.currentMonthBounds(reference, utc)
         assertEquals(epochMillisUtc(2026, Calendar.DECEMBER, 1, 0, 0), start)
         assertEquals(epochMillisUtc(2027, Calendar.JANUARY, 1, 0, 0), end)
+    }
+
+    @Test
+    fun redactsPersistedFinancialValuesWhenProtectionOrPrivacyEnabled() {
+        val timestamp = epochMillisUtc(2026, Calendar.DECEMBER, 28, 18, 0)
+        val unprotectedSnapshot = WidgetSummarySnapshot(
+            balance = BigDecimal("1500.00"),
+            income = BigDecimal("2500.00"),
+            expense = BigDecimal("1000.00"),
+            privacyEnabled = false,
+            updatedAtMillis = timestamp
+        )
+        val privateSnapshot = unprotectedSnapshot.copy(privacyEnabled = true)
+
+        assertTrue(WidgetSummaryStore.shouldRedact(protectionEnabled = true, privacyEnabled = false))
+        assertTrue(WidgetSummaryStore.shouldRedact(protectionEnabled = false, privacyEnabled = true))
+        assertTrue(WidgetSummaryStore.shouldRedact(protectionEnabled = true, privacyEnabled = true))
+        assertFalse(WidgetSummaryStore.shouldRedact(protectionEnabled = false, privacyEnabled = false))
+
+        val protectedPersisted = WidgetSummaryStore.toPersistedSummary(
+            snapshot = unprotectedSnapshot,
+            protectionEnabled = true
+        )
+        assertNull(protectedPersisted.balance)
+        assertNull(protectedPersisted.income)
+        assertNull(protectedPersisted.expense)
+        assertFalse(protectedPersisted.privacyEnabled)
+        assertEquals(timestamp, protectedPersisted.updatedAtMillis)
+
+        val privatePersisted = WidgetSummaryStore.toPersistedSummary(
+            snapshot = privateSnapshot,
+            protectionEnabled = false
+        )
+        assertNull(privatePersisted.balance)
+        assertNull(privatePersisted.income)
+        assertNull(privatePersisted.expense)
+        assertTrue(privatePersisted.privacyEnabled)
+        assertEquals(timestamp, privatePersisted.updatedAtMillis)
+
+        val visiblePersisted = WidgetSummaryStore.toPersistedSummary(
+            snapshot = unprotectedSnapshot,
+            protectionEnabled = false
+        )
+        assertEquals("1500.00", visiblePersisted.balance)
+        assertEquals("2500.00", visiblePersisted.income)
+        assertEquals("1000.00", visiblePersisted.expense)
+        assertFalse(visiblePersisted.privacyEnabled)
+        assertEquals(timestamp, visiblePersisted.updatedAtMillis)
     }
 
     private fun epochMillisUtc(
