@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import br.com.comercio.R
+import br.com.comercio.presentation.theme.LocalPrivacyMode
 import br.com.comercio.presentation.theme.comercioColors
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -64,8 +65,10 @@ fun MonthlyBarChart(
     modifier: Modifier = Modifier,
     highlightedColor: Color = MaterialTheme.comercioColors.expense,
     neutralColor: Color = MaterialTheme.colorScheme.outlineVariant,
-    placeholderColor: Color = Color.LightGray.copy(alpha = 0.08f)
+    placeholderColor: Color = Color.LightGray.copy(alpha = 0.08f),
+    barContentDescription: ((MonthlyBarData) -> String)? = null
 ) {
+    val privacyMode = LocalPrivacyMode.current
     val safeValues = remember(data) {
         data.map { item ->
             item.totalValue.takeIf { it.isFinite() }?.coerceAtLeast(0f) ?: 0f
@@ -126,17 +129,20 @@ fun MonthlyBarChart(
                         },
                         lineHeight = 11.sp
                     )
-                    val valueTextLayout = remember(item.valueLabel, valueTextStyle, textMeasurer) {
+                    val displayedValueLabel = if (privacyMode) "•••" else item.valueLabel
+                    val valueTextLayout = remember(displayedValueLabel, valueTextStyle, textMeasurer) {
                         textMeasurer.measure(
-                            text = AnnotatedString(item.valueLabel),
+                            text = AnnotatedString(displayedValueLabel),
                             style = valueTextStyle,
                             maxLines = 1
                         )
                     }
-                    val barDescription = stringResource(
+                    val barDescription = barContentDescription?.invoke(
+                        if (privacyMode) item.copy(valueLabel = "valor oculto") else item
+                    ) ?: stringResource(
                         R.string.metrics_bar_description,
                         item.month,
-                        item.valueLabel
+                        if (privacyMode) "valor oculto" else item.valueLabel
                     )
                     Column(
                         modifier = Modifier

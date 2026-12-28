@@ -22,12 +22,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -40,16 +42,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import br.com.comercio.data.model.RecurringFrequency
 import br.com.comercio.data.model.TransactionType
 import br.com.comercio.presentation.theme.comercioColors
+import br.com.comercio.presentation.ui.features.add.components.AmountDisplay
+import br.com.comercio.presentation.ui.features.add.components.AmountKeypad
 import br.com.comercio.presentation.ui.features.add.components.CategoryDropdown
 import br.com.comercio.presentation.ui.features.add.components.FormTextField
 import br.com.comercio.presentation.ui.features.add.components.FrequencyDropdown
 import br.com.comercio.presentation.ui.features.add.components.ServicePresetChips
+import br.com.comercio.presentation.ui.features.add.components.applyAmountKeypadKey
 import br.com.comercio.presentation.ui.features.recurring.RecurringEditStart
 import br.com.comercio.presentation.ui.features.recurring.components.DueDaySelector
 import br.com.comercio.presentation.ui.features.recurring.components.ServicePreset
@@ -80,10 +87,11 @@ fun AddTransactionScreen(
     val errors = (uiState as? AddTransactionUiState.ValidationError)?.errors.orEmpty()
     val saving = uiState is AddTransactionUiState.Saving
     val scope = rememberCoroutineScope()
-    val amountFocusRequester = remember { FocusRequester() }
+    val scrollState = rememberScrollState()
+    val focusManager = LocalFocusManager.current
     val descriptionFocusRequester = remember { FocusRequester() }
-    val amountBringIntoViewRequester = remember { BringIntoViewRequester() }
     val descriptionBringIntoViewRequester = remember { BringIntoViewRequester() }
+    val semanticColors = MaterialTheme.comercioColors
     val amountError = errors.firstNotNullOfOrNull {
         when (it) {
             TransactionValidationError.InvalidAmount -> "Valor inválido"
@@ -117,29 +125,46 @@ fun AddTransactionScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+
             TransactionTypeSelector(
                 selected = formState.type,
-                onSelect = onTypeSelected,
+                onSelect = { type ->
+                    focusManager.clearFocus()
+                    onTypeSelected(type)
+                },
                 enabled = !saving
+            )
+
+            AmountDisplay(
+                amountText = formState.amountText,
+                type = formState.type,
+                errorMessage = amountError
+            )
+
+            AmountKeypad(
+                enabled = !saving,
+                onKeyPress = { key ->
+                    focusManager.clearFocus()
+                    val updated = applyAmountKeypadKey(formState.amountText, key)
+                    if (updated != formState.amountText) {
+                        onAmountChanged(updated)
+                    }
+                }
             )
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
                     text = "Sugestões rápidas",
-                    style = MaterialTheme.typography.labelLarge
-                )
-                Text(
-                    text = "Escolha uma sugestão ou use Personalizado.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 ServicePresetChips(
                     presets = if (formState.type == TransactionType.INCOME) {
@@ -148,11 +173,9 @@ fun AddTransactionScreen(
                         ServicePresets.expenses
                     },
                     onPresetSelected = { preset ->
+                        focusManager.clearFocus()
                         onPresetSelected(preset)
-                        scope.launch {
-                            amountBringIntoViewRequester.bringIntoView()
-                            amountFocusRequester.requestFocus()
-                        }
+                        scope.launch { scrollState.animateScrollTo(0) }
                     },
                     onCustomSelected = {
                         onCustomPresetSelected(formState.type)
@@ -165,18 +188,6 @@ fun AddTransactionScreen(
                 )
             }
 
-            FormTextField(
-                value = formState.amountText,
-                onValueChange = onAmountChanged,
-                label = "Valor",
-                errorMessage = amountError,
-                keyboardType = KeyboardType.Decimal,
-                leadingIcon = Icons.Filled.AttachMoney,
-                prefixText = "R$",
-                modifier = Modifier
-                    .bringIntoViewRequester(amountBringIntoViewRequester)
-                    .focusRequester(amountFocusRequester)
-            )
             CategoryDropdown(
                 value = formState.categoryText,
                 onValueChange = onCategoryChanged,
@@ -184,6 +195,7 @@ fun AddTransactionScreen(
                 onAddCategory = onAddCategory,
                 errorMessage = categoryError
             )
+
             FormTextField(
                 value = formState.descriptionText,
                 onValueChange = onDescriptionChanged,
@@ -209,7 +221,7 @@ fun AddTransactionScreen(
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     FrequencyDropdown(
                         selected = formState.frequency,
@@ -226,34 +238,50 @@ fun AddTransactionScreen(
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(8.dp))
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Button(
-            onClick = onSubmit,
-            enabled = !saving,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .height(54.dp),
-            shape = RoundedCornerShape(16.dp)
+        Surface(
+            color = MaterialTheme.colorScheme.background,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            if (saving) {
-                CircularProgressIndicator(
-                    modifier = Modifier.height(24.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onPrimary
-                )
-            } else {
-                Text(
-                    text = if (isEditing) "Atualizar" else "Salvar",
-                    style = MaterialTheme.typography.labelLarge
-                )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                HorizontalDivider(color = semanticColors.cardBorder.copy(alpha = 0.6f))
+                Button(
+                    onClick = {
+                        focusManager.clearFocus()
+                        onSubmit()
+                    },
+                    enabled = !saving,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = semanticColors.accentIndigo,
+                        contentColor = Color.White,
+                        disabledContainerColor = semanticColors.accentIndigo.copy(alpha = 0.45f),
+                        disabledContentColor = Color.White.copy(alpha = 0.7f)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                        .height(54.dp),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    if (saving) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.height(24.dp),
+                            strokeWidth = 2.dp,
+                            color = Color.White
+                        )
+                    } else {
+                        Text(
+                            text = if (isEditing) "Atualizar" else "Confirmar",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
             }
         }
-
-        Spacer(modifier = Modifier.height(20.dp))
     }
 
     if (uiState is AddTransactionUiState.AwaitingRecurringEditChoice) {
@@ -311,14 +339,14 @@ private fun RecurringToggle(
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean
 ) {
-    val cardBorder = MaterialTheme.comercioColors.cardBorder
+    val semanticColors = MaterialTheme.comercioColors
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .border(
                 width = 1.dp,
-                color = if (checked) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-                else cardBorder,
+                color = if (checked) semanticColors.accentIndigo.copy(alpha = 0.7f)
+                else semanticColors.cardBorder,
                 shape = RoundedCornerShape(18.dp)
             )
             .clip(RoundedCornerShape(18.dp))
@@ -344,8 +372,8 @@ private fun RecurringToggle(
             onCheckedChange = onCheckedChange,
             enabled = enabled,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                checkedTrackColor = MaterialTheme.colorScheme.primary
+                checkedThumbColor = Color.White,
+                checkedTrackColor = semanticColors.accentIndigo
             )
         )
     }

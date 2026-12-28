@@ -12,6 +12,7 @@ fun MetricsRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     MetricsScreen(
         uiState = uiState,
-        onPeriodSelected = viewModel::selectPeriod
+        onPeriodSelected = viewModel::selectPeriod,
+        onTabSelected = viewModel::selectTab
     )
 }

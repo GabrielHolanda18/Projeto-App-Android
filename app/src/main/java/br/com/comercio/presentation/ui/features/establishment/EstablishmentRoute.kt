@@ -1,15 +1,42 @@
 package br.com.comercio.presentation.ui.features.establishment
 
+import android.content.ActivityNotFoundException
+import android.content.ContentResolver
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import br.com.comercio.data.export.CsvFormatter
+import br.com.comercio.data.model.TransactionEntity
+import br.com.comercio.data.repository.RepositoryProvider
+import br.com.comercio.domain.repository.TransactionRepository
+import br.com.comercio.presentation.ui.common.UserErrorMessage
+import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private const val CSV_MIME_TYPE = "text/csv"
+private const val EMPTY_EXPORT_MESSAGE = "Nenhum lançamento para exportar."
+private const val EXPORT_FAILURE_MESSAGE = "Não foi possível exportar os lançamentos."
 
 @Composable
 fun EstablishmentRoute(
@@ -21,6 +48,25 @@ fun EstablishmentRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val errorMessage = uiState.error
     val context = LocalContext.current
+    val appContext = context.applicationContext
+    val scope = rememberCoroutineScope()
+    val transactionRepository = remember(appContext) {
+        RepositoryProvider.provideTransactionRepository(appContext)
+    }
+    var isExportingCsv by remember { mutableStateOf(false) }
+    val csvLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(CSV_MIME_TYPE)
+    ) { uri ->
+        if (uri == null) {
+            isExportingCsv = false
+        } else {
+            scope.launch {
+                val message = exportTransactionsCsv(appContext.contentResolver, uri, transactionRepository)
+                isExportingCsv = false
+                snackbarHostState.showSnackbar(message)
+            }
+        }
+    }
 
     LaunchedEffect(uiState) {
         when {
@@ -53,9 +99,68 @@ fun EstablishmentRoute(
                     )
                 }
             }
+        },
+        isExportingCsv = isExportingCsv,
+        onExportCsv = {
+            if (!isExportingCsv) {
+                isExportingCsv = true
+                scope.launch {
+                    val failure = try {
+                        if (loadTransactions(transactionRepository).isEmpty()) {
+                            EMPTY_EXPORT_MESSAGE
+                        } else {
+                            csvLauncher.launch(csvFileName())
+                            null
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: ActivityNotFoundException) {
+                        "Nenhum aplicativo disponível para salvar o arquivo."
+                    } catch (e: Exception) {
+                        UserErrorMessage.from(e, EXPORT_FAILURE_MESSAGE)
+                    }
+                    if (failure != null) {
+                        isExportingCsv = false
+                        snackbarHostState.showSnackbar(failure)
+                    }
+                }
+            }
         }
     )
 }
+
+private suspend fun loadTransactions(repository: TransactionRepository): List<TransactionEntity> =
+    withContext(Dispatchers.IO) { repository.observeAll().first() }
+
+private suspend fun exportTransactionsCsv(
+    contentResolver: ContentResolver,
+    uri: Uri,
+    repository: TransactionRepository
+): String = try {
+    val count = withContext(Dispatchers.IO) {
+        val transactions = repository.observeAll().first()
+        if (transactions.isNotEmpty()) {
+            val stream = contentResolver.openOutputStream(uri)
+                ?: throw IOException("Arquivo de destino indisponível.")
+            stream.bufferedWriter(Charsets.UTF_8).use { writer ->
+                CsvFormatter.write(transactions, writer)
+            }
+        }
+        transactions.size
+    }
+    when (count) {
+        0 -> EMPTY_EXPORT_MESSAGE
+        1 -> "1 lançamento exportado com sucesso."
+        else -> "$count lançamentos exportados com sucesso."
+    }
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    UserErrorMessage.from(e, EXPORT_FAILURE_MESSAGE)
+}
+
+private fun csvFileName(): String =
+    "lancamentos_${SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.US).format(Date())}.csv"
 
 private fun authenticateToDisableProtection(
     activity: FragmentActivity,

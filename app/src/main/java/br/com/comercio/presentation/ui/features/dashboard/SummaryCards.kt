@@ -13,13 +13,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -29,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.com.comercio.presentation.theme.comercioColors
 import br.com.comercio.presentation.ui.common.formatCurrency
@@ -39,68 +43,75 @@ import java.math.RoundingMode
 fun SummaryCards(
     data: DashboardData,
     onIncomeClick: () -> Unit,
-    onExpenseClick: () -> Unit
+    onExpenseClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val semanticColors = MaterialTheme.comercioColors
 
-    // Hero balance card (Mercury / Revolut style)
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.dp, semanticColors.cardBorder),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+        QuickActionsRow(
+            onIncomeClick = onIncomeClick,
+            onExpenseClick = onExpenseClick
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "SALDO PROJETADO DO MÊS",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            CompactSummaryCard(
+                label = "Entrada",
+                icon = Icons.Rounded.ArrowUpward,
+                total = data.totalIncome,
+                confirmed = data.income,
+                predicted = data.projectedIncome,
+                accentColor = semanticColors.incomeText,
+                badgeContainer = semanticColors.incomeContainer,
+                onClick = onIncomeClick,
+                modifier = Modifier.weight(1f)
             )
-            Text(
-                text = formatCurrency(data.projectedNet),
-                style = MaterialTheme.typography.displaySmall,
-                color = when {
-                    data.projectedNet.signum() < 0 -> semanticColors.expenseText
-                    else -> MaterialTheme.colorScheme.onSurface
-                },
-                maxLines = 1
-            )
-            Text(
-                text = "Considera receitas e despesas recorrentes agendadas",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            CompactSummaryCard(
+                label = "Saída",
+                icon = Icons.Rounded.ArrowDownward,
+                total = data.totalExpense,
+                confirmed = data.expense,
+                predicted = data.projectedExpense,
+                accentColor = semanticColors.expenseText,
+                badgeContainer = semanticColors.expenseContainer,
+                onClick = onExpenseClick,
+                modifier = Modifier.weight(1f)
             )
         }
     }
+}
 
+@Composable
+private fun QuickActionsRow(
+    onIncomeClick: () -> Unit,
+    onExpenseClick: () -> Unit
+) {
+    val semanticColors = MaterialTheme.comercioColors
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        SummaryCard(
+        QuickActionPill(
             label = "Entrada",
-            icon = Icons.Rounded.ArrowUpward,
-            total = data.totalIncome,
-            confirmed = data.income,
-            predicted = data.projectedIncome,
+            icon = Icons.Rounded.Add,
             accentColor = semanticColors.incomeText,
-            badgeContainer = semanticColors.incomeContainer,
+            iconContainer = semanticColors.incomeContainer,
+            borderColor = semanticColors.cardBorder,
             onClick = onIncomeClick,
             modifier = Modifier.weight(1f)
         )
-        SummaryCard(
+        QuickActionPill(
             label = "Saída",
-            icon = Icons.Rounded.ArrowDownward,
-            total = data.totalExpense,
-            confirmed = data.expense,
-            predicted = data.projectedExpense,
+            icon = Icons.Rounded.Remove,
             accentColor = semanticColors.expenseText,
-            badgeContainer = semanticColors.expenseContainer,
+            iconContainer = semanticColors.expenseContainer,
+            borderColor = semanticColors.cardBorder,
             onClick = onExpenseClick,
             modifier = Modifier.weight(1f)
         )
@@ -108,7 +119,56 @@ fun SummaryCards(
 }
 
 @Composable
-private fun SummaryCard(
+private fun QuickActionPill(
+    label: String,
+    icon: ImageVector,
+    accentColor: Color,
+    iconContainer: Color,
+    borderColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.height(48.dp),
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, borderColor)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .background(color = iconContainer, shape = CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 8.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactSummaryCard(
     label: String,
     icon: ImageVector,
     total: BigDecimal,
@@ -117,7 +177,7 @@ private fun SummaryCard(
     accentColor: Color,
     badgeContainer: Color,
     onClick: () -> Unit,
-    modifier: Modifier
+    modifier: Modifier = Modifier
 ) {
     val confirmedProgress = confirmedProgress(confirmed, total)
     val cardBorder = MaterialTheme.comercioColors.cardBorder
@@ -130,16 +190,16 @@ private fun SummaryCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(24.dp)
                         .background(color = badgeContainer, shape = CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
@@ -147,21 +207,25 @@ private fun SummaryCard(
                         imageVector = icon,
                         contentDescription = null,
                         tint = accentColor,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(14.dp)
                     )
                 }
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
                 )
             }
             Text(
                 text = formatCurrency(total),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum"
+                ),
                 color = accentColor,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             AmountStatusLine(
                 label = "Confirmado",
@@ -178,7 +242,7 @@ private fun SummaryCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 2.dp)
-                    .height(4.dp)
+                    .height(3.dp)
                     .clip(RoundedCornerShape(50)),
                 color = accentColor,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -202,9 +266,12 @@ private fun AmountStatusLine(
         )
         Text(
             text = "$label: ${formatCurrency(amount)}",
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFeatureSettings = "tnum"
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 6.dp)
         )
     }

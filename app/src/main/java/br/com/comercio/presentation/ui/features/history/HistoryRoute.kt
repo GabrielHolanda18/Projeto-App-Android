@@ -21,6 +21,8 @@ fun HistoryRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val selectedPeriod by viewModel.selectedPeriod.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val selectedFilter by viewModel.selectedFilter.collectAsStateWithLifecycle()
     val canLoadMore by viewModel.canLoadMore.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
@@ -31,8 +33,13 @@ fun HistoryRoute(
     HistoryScreen(
         uiState = uiState,
         selectedPeriod = selectedPeriod,
+        searchQuery = searchQuery,
+        selectedFilter = selectedFilter,
         canLoadMore = canLoadMore,
         onPeriodSelected = { viewModel.selectPeriod(it) },
+        onSearchQueryChanged = viewModel::onSearchQueryChanged,
+        onFilterSelected = viewModel::selectFilter,
+        onClearFilters = viewModel::clearFilters,
         onLoadMore = viewModel::loadMore,
         onEditTransaction = { id -> navController.navigate("add?editId=$id") },
         onDeleteTransaction = { item ->

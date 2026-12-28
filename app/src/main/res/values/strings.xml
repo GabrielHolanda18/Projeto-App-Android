@@ -5,8 +5,8 @@
     <string name="nav_add">Adicionar</string>
     <string name="top_new_transaction">Nova Transação</string>
     <string name="top_new_recurring">Nova Recorrência</string>
-    <string name="nav_history">Histórico</string>
-    <string name="nav_metrics">Métricas</string>
+    <string name="nav_history">Extrato</string>
+    <string name="nav_metrics">Análises</string>
     <plurals name="metrics_title">
         <item quantity="one">Gastos do último mês</item>
         <item quantity="other">Gastos dos últimos %1$d meses</item>

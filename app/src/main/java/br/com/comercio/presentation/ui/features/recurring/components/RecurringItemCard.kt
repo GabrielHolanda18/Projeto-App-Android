@@ -31,7 +31,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -121,7 +123,7 @@ fun RecurringItemCard(
         modifier = Modifier
             .fillMaxWidth()
             .wrapContentHeight()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
     ) {
         Box(
             modifier = Modifier
@@ -216,6 +218,8 @@ fun RecurringItemCard(
                         text = name,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
+                        color = if (item.active) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
                     Text(
@@ -239,14 +243,26 @@ fun RecurringItemCard(
                         maxLines = 1
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = if (item.active) "Ativa" else "Pausada",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        val statusColor = if (item.active) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                        val statusContainer = if (item.active) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.14f)
+                        Surface(shape = CircleShape, color = statusContainer) {
+                            Text(
+                                text = if (item.active) "Ativa" else "Pausada",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = statusColor,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
                         Switch(
                             checked = item.active,
                             onCheckedChange = { onToggleActive() },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary
+                            ),
                             modifier = Modifier
                                 .padding(start = 4.dp)
                                 .scale(0.82f)

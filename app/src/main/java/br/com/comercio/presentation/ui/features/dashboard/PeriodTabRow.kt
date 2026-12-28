@@ -55,7 +55,7 @@ private fun PillTab(isSelected: Boolean, label: String) {
         targetValue = if (isSelected) {
             MaterialTheme.colorScheme.primary
         } else {
-            MaterialTheme.colorScheme.surface
+            MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
         },
         animationSpec = tween(180),
         label = "pillBackground"

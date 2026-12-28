@@ -1,23 +1,20 @@
 package br.com.comercio.presentation.ui.features.dashboard
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import br.com.comercio.data.local.database.dao.CategoryTotal
 import br.com.comercio.presentation.theme.comercioColors
@@ -28,15 +25,19 @@ import br.com.comercio.presentation.ui.common.UiState
 import java.math.BigDecimal
 import java.math.RoundingMode
 
-private val DonutColors = listOf(
-    Color(0xFF22C55E),
+private val MidnightTopGlow = Color(0xFF14183D)
+
+private val ArcPalette = listOf(
+    Color(0xFF7C6BFF),
     Color(0xFF38BDF8),
-    Color(0xFFF59E0B),
-    Color(0xFF818CF8),
     Color(0xFF2DD4BF),
-    Color(0xFFFB923C),
-    Color(0xFF94A3B8)
+    Color(0xFFFBBF24),
+    Color(0xFFFB7185),
+    Color(0xFFA78BFA),
+    Color(0xFFFB923C)
 )
+
+private const val MAX_ARC_LEGEND_ITEMS = 6
 
 @Composable
 fun DashboardScreen(
@@ -46,16 +47,36 @@ fun DashboardScreen(
     onIncomeClick: () -> Unit,
     onExpenseClick: () -> Unit
 ) {
-    when (val state = uiState) {
-        UiState.Loading -> LoadingView()
-        is UiState.Error -> ErrorView(state.message)
-        is UiState.Success -> DashboardContent(
-            data = state.data,
-            selectedIndex = selectedIndex,
-            onPeriodSelected = onPeriodSelected,
-            onIncomeClick = onIncomeClick,
-            onExpenseClick = onExpenseClick
+    val backgroundColor = MaterialTheme.colorScheme.background
+    val isDark = backgroundColor.luminance() < 0.5f
+    val backgroundModifier = if (isDark) {
+        Modifier.background(
+            brush = Brush.verticalGradient(
+                0.0f to MidnightTopGlow,
+                0.4f to backgroundColor,
+                1.0f to backgroundColor
+            )
         )
+    } else {
+        Modifier.background(backgroundColor)
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(backgroundModifier)
+    ) {
+        when (val state = uiState) {
+            UiState.Loading -> LoadingView()
+            is UiState.Error -> ErrorView(state.message)
+            is UiState.Success -> DashboardContent(
+                data = state.data,
+                selectedIndex = selectedIndex,
+                onPeriodSelected = onPeriodSelected,
+                onIncomeClick = onIncomeClick,
+                onExpenseClick = onExpenseClick
+            )
+        }
     }
 }
 
@@ -68,81 +89,143 @@ private fun DashboardContent(
     onExpenseClick: () -> Unit
 ) {
     val semanticColors = MaterialTheme.comercioColors
-    val chartSlices = remember(
+    val hasExpenseCategories = data.slices.isNotEmpty()
+
+    val arcItems = remember(
+        data.slices,
         data.totalIncome,
         data.totalExpense,
         semanticColors.income,
         semanticColors.expense
     ) {
-        reachSlices(
-            income = data.totalIncome,
-            expense = data.totalExpense,
+        buildSegmentedArcItems(
+            slices = data.slices,
+            totalIncome = data.totalIncome,
+            totalExpense = data.totalExpense,
             incomeColor = semanticColors.income,
             expenseColor = semanticColors.expense
         )
     }
+
     val topExpenses = remember(data.slices) {
         data.slices.mapIndexed { index, slice ->
             CategoryTotal(slice.categoryKey, slice.value) to
-                DonutColors[index % DonutColors.size]
+                ArcPalette[index % ArcPalette.size]
         }
     }
+
+    val centerLabel = if (hasExpenseCategories) "Total gasto" else "Saldo do mês"
+    val centerAmount = if (hasExpenseCategories) data.totalExpense else data.projectedNet
+    val centerAmountColor = when {
+        hasExpenseCategories -> MaterialTheme.colorScheme.onSurface
+        data.projectedNet.signum() < 0 -> semanticColors.expenseText
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         PeriodTabRow(
-            periods = MonthPeriod.values().toList(),
+            periods = MonthPeriod.entries.toList(),
             selectedIndex = selectedIndex,
             onPeriodSelected = onPeriodSelected
         )
+
+        DonutChart(
+            centerLabel = centerLabel,
+            centerAmount = centerAmount,
+            centerAmountColor = centerAmountColor,
+            projectedNet = data.projectedNet,
+            items = arcItems
+        )
+
         SummaryCards(
             data = data,
             onIncomeClick = onIncomeClick,
             onExpenseClick = onExpenseClick
         )
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, semanticColors.cardBorder)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "Ganhos vs Despesas",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                DonutChart(
-                    modifier = Modifier.fillMaxWidth(),
-                    net = data.projectedNet,
-                    slices = chartSlices
-                )
-            }
-        }
+
+        RecentTransactionsFeed(transactions = data.recentTransactions)
+
         TopExpensesList(categories = topExpenses)
     }
 }
 
-private fun reachSlices(
-    income: BigDecimal,
-    expense: BigDecimal,
+internal fun buildSegmentedArcItems(
+    slices: List<DashboardSlice>,
+    totalIncome: BigDecimal,
+    totalExpense: BigDecimal,
     incomeColor: Color,
     expenseColor: Color
-): List<Pair<Color, Float>> {
-    val total = income + expense
-    if (total.signum() == 0) return emptyList()
-    return listOf(
-        incomeColor to income.divide(total, 4, RoundingMode.HALF_UP).toFloat(),
-        expenseColor to expense.divide(total, 4, RoundingMode.HALF_UP).toFloat()
-    )
+): List<SegmentedArcItem> {
+    if (slices.isNotEmpty()) {
+        if (slices.size <= MAX_ARC_LEGEND_ITEMS) {
+            return slices.mapIndexed { index, slice ->
+                SegmentedArcItem(
+                    label = slice.categoryKey,
+                    value = slice.value,
+                    color = ArcPalette[index % ArcPalette.size],
+                    fraction = slice.fraction
+                )
+            }
+        }
+        val visibleLimit = MAX_ARC_LEGEND_ITEMS - 1
+        val leading = slices.take(visibleLimit)
+        val remaining = slices.drop(visibleLimit)
+        val otherValue = remaining.fold(BigDecimal.ZERO) { acc, item -> acc + item.value }
+        val otherFraction = remaining.sumOf { it.fraction.toDouble() }.toFloat()
+
+        return buildList(MAX_ARC_LEGEND_ITEMS) {
+            leading.forEachIndexed { index, slice ->
+                add(
+                    SegmentedArcItem(
+                        label = slice.categoryKey,
+                        value = slice.value,
+                        color = ArcPalette[index % ArcPalette.size],
+                        fraction = slice.fraction
+                    )
+                )
+            }
+            if (otherValue.signum() > 0 && otherFraction > 0f) {
+                add(
+                    SegmentedArcItem(
+                        label = "Outros",
+                        value = otherValue,
+                        color = ArcPalette[visibleLimit % ArcPalette.size],
+                        fraction = otherFraction
+                    )
+                )
+            }
+        }
+    }
+
+    val totalFlow = totalIncome + totalExpense
+    if (totalFlow.signum() <= 0) return emptyList()
+
+    return buildList(2) {
+        if (totalIncome.signum() > 0) {
+            add(
+                SegmentedArcItem(
+                    label = "Entradas",
+                    value = totalIncome,
+                    color = incomeColor,
+                    fraction = totalIncome.divide(totalFlow, 4, RoundingMode.HALF_UP).toFloat()
+                )
+            )
+        }
+        if (totalExpense.signum() > 0) {
+            add(
+                SegmentedArcItem(
+                    label = "Saídas",
+                    value = totalExpense,
+                    color = expenseColor,
+                    fraction = totalExpense.divide(totalFlow, 4, RoundingMode.HALF_UP).toFloat()
+                )
+            )
+        }
+    }
 }

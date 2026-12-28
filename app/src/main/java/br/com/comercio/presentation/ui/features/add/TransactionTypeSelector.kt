@@ -3,6 +3,7 @@ package br.com.comercio.presentation.ui.features.add
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +11,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,6 +29,11 @@ import br.com.comercio.data.model.TransactionType
 import br.com.comercio.presentation.theme.DisabledContent
 import br.com.comercio.presentation.theme.comercioColors
 
+private val OrderedTransactionTypes = listOf(
+    TransactionType.EXPENSE,
+    TransactionType.INCOME
+)
+
 @Composable
 fun TransactionTypeSelector(
     selected: TransactionType,
@@ -35,8 +43,8 @@ fun TransactionTypeSelector(
     val semanticColors = MaterialTheme.comercioColors
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(50),
+        color = semanticColors.subtleSurface,
         border = BorderStroke(1.dp, semanticColors.cardBorder)
     ) {
         Row(
@@ -45,9 +53,10 @@ fun TransactionTypeSelector(
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            TransactionType.entries.forEach { type ->
+            OrderedTransactionTypes.forEach { type ->
                 val isSelected = selected == type
                 val isIncome = type == TransactionType.INCOME
+                val accentColor = if (isIncome) semanticColors.income else semanticColors.expense
                 val targetContainer = when {
                     !isSelected -> Color.Transparent
                     isIncome -> semanticColors.incomeContainer
@@ -73,22 +82,29 @@ fun TransactionTypeSelector(
                 Surface(
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .height(42.dp)
+                        .clip(RoundedCornerShape(50))
                         .clickable(enabled = enabled) { onSelect(type) },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(50),
                     color = containerColor,
                     border = if (isSelected) {
-                        BorderStroke(
-                            1.dp,
-                            (if (isIncome) semanticColors.income else semanticColors.expense)
-                                .copy(alpha = 0.45f)
-                        )
+                        BorderStroke(1.dp, accentColor.copy(alpha = 0.45f))
                     } else {
                         null
                     }
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (isSelected) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(accentColor)
+                            )
+                        }
                         Text(
                             text = if (isIncome) "Entrada" else "Saída",
                             style = MaterialTheme.typography.labelLarge,

@@ -21,7 +21,9 @@ data class SemanticColors(
     val expenseContainer: Color,
     val onExpenseContainer: Color,
     val cardBorder: Color,
-    val subtleSurface: Color
+    val subtleSurface: Color,
+    val headerGradientTop: Color,
+    val accentIndigo: Color
 )
 
 private val lightSemanticColors = SemanticColors(
@@ -34,7 +36,9 @@ private val lightSemanticColors = SemanticColors(
     expenseContainer = ExpenseContainer,
     onExpenseContainer = OnExpenseContainer,
     cardBorder = NeutralOutline,
-    subtleSurface = NeutralSurfaceVariant
+    subtleSurface = NeutralSurfaceVariant,
+    headerGradientTop = LightHeaderGradientTop,
+    accentIndigo = LightAccentIndigo
 )
 
 private val darkSemanticColors = SemanticColors(
@@ -47,10 +51,14 @@ private val darkSemanticColors = SemanticColors(
     expenseContainer = DarkExpenseContainer,
     onExpenseContainer = DarkOnExpenseContainer,
     cardBorder = DarkCardBorder,
-    subtleSurface = DarkSubtleSurface
+    subtleSurface = DarkSubtleSurface,
+    headerGradientTop = DarkHeaderGradientTop,
+    accentIndigo = DarkAccentIndigo
 )
 
 val LocalSemanticColors = staticCompositionLocalOf { darkSemanticColors }
+
+val LocalPrivacyMode = staticCompositionLocalOf { false }
 
 val MaterialTheme.comercioColors: SemanticColors
     @Composable get() = LocalSemanticColors.current
@@ -101,6 +109,11 @@ private val DarkColors = darkColorScheme(
     onSurface = DarkOnSurface,
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = DarkOnSurfaceVariant,
+    surfaceContainerLowest = DarkBackground,
+    surfaceContainerLow = DarkSurface,
+    surfaceContainer = DarkSurface,
+    surfaceContainerHigh = DarkSurfaceVariant,
+    surfaceContainerHighest = DarkSurfaceVariant,
     outline = DarkOutline,
     outlineVariant = DarkCardBorder,
     error = DarkError,
