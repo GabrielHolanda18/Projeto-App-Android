@@ -100,11 +100,7 @@ fun RecurringItemCard(
         ),
         label = "recurringSwipeHint"
     )
-    val actionBackground = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
-        Color(0xFF242424)
-    } else {
-        Color(0xFFE0E0E0)
-    }
+    val actionBackground = MaterialTheme.colorScheme.surfaceVariant
     LaunchedEffect(actionWidthPx, shouldShowSwipeHint) {
         swipeState.updateAnchors(
             DraggableAnchors {
@@ -142,11 +138,12 @@ fun RecurringItemCard(
                         onEdit()
                         scope.launch { swipeState.snapTo(RecurringCardSwipeValue.Closed) }
                     },
-                    tint = Color.White,
-                    containerColor = Color(0xFF616161),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    containerColor = MaterialTheme.colorScheme.surface,
                     visualSize = 36.dp,
                     iconSize = 18.dp,
-                    touchTargetSize = 40.dp
+                    touchTargetSize = 40.dp,
+                    showBorder = true
                 )
                 IconActionButton(
                     imageVector = Icons.Filled.Delete,
@@ -156,28 +153,24 @@ fun RecurringItemCard(
                         scope.launch { swipeState.snapTo(RecurringCardSwipeValue.Closed) }
                     },
                     tint = Color.White,
-                    containerColor = Color.Red,
+                    containerColor = semanticColors.expense,
                     visualSize = 36.dp,
                     iconSize = 18.dp,
-                    touchTargetSize = 40.dp
+                    touchTargetSize = 40.dp,
+                    showBorder = false
                 )
             }
         }
 
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
             border = BorderStroke(
                 width = 1.dp,
-                color = if (item.active) {
-                    if (isIncome) semanticColors.income.copy(alpha = 0.45f)
-                    else semanticColors.expense.copy(alpha = 0.45f)
-                } else {
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                }
+                color = semanticColors.cardBorder
             ),
             colors = CardDefaults.cardColors(
                 containerColor = if (item.active) MaterialTheme.colorScheme.surface
-                else MaterialTheme.colorScheme.surfaceVariant
+                else semanticColors.subtleSurface
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -206,8 +199,8 @@ fun RecurringItemCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .background(iconColor.copy(alpha = 0.12f), CircleShape),
+                        .size(42.dp)
+                        .background(iconColor.copy(alpha = 0.15f), RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(icon, contentDescription = name, tint = iconColor)

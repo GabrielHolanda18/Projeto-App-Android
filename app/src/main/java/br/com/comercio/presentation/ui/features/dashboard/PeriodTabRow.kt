@@ -2,10 +2,10 @@ package br.com.comercio.presentation.ui.features.dashboard
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScrollableTabRow
@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import br.com.comercio.presentation.theme.comercioColors
 import br.com.comercio.presentation.ui.common.MonthPeriod
 
 @Composable
@@ -29,7 +30,7 @@ fun PeriodTabRow(
     ScrollableTabRow(
         selectedTabIndex = selectedIndex,
         containerColor = Color.Transparent,
-        edgePadding = 8.dp,
+        edgePadding = 0.dp,
         indicator = {},
         divider = {}
     ) {
@@ -37,7 +38,7 @@ fun PeriodTabRow(
             Tab(
                 selected = index == selectedIndex,
                 onClick = { onPeriodSelected(period) },
-                modifier = Modifier.padding(horizontal = 4.dp)
+                modifier = Modifier.padding(end = 8.dp)
             ) {
                 PillTab(
                     isSelected = index == selectedIndex,
@@ -51,8 +52,12 @@ fun PeriodTabRow(
 @Composable
 private fun PillTab(isSelected: Boolean, label: String) {
     val background by animateColorAsState(
-        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-        animationSpec = tween(200),
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        animationSpec = tween(180),
         label = "pillBackground"
     )
     val content by animateColorAsState(
@@ -61,22 +66,23 @@ private fun PillTab(isSelected: Boolean, label: String) {
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = tween(200),
+        animationSpec = tween(180),
         label = "pillContent"
     )
+    val borderColor = if (isSelected) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.comercioColors.cardBorder
+    }
 
     Surface(
         color = background,
         contentColor = content,
         shape = RoundedCornerShape(50),
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (isSelected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
-        ),
+        border = BorderStroke(1.dp, borderColor),
         modifier = Modifier
-            .height(36.dp)
-            .padding(vertical = 6.dp)
+            .padding(vertical = 4.dp)
+            .height(34.dp)
     ) {
         Box(
             contentAlignment = Alignment.Center,

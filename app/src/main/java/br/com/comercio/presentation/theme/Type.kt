@@ -1,14 +1,78 @@
 package br.com.comercio.presentation.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 
 private val Base = Typography()
 
 val Typography = Base.copy(
-    headlineSmall = Base.headlineSmall.copy(fontFeatureSettings = "tnum"),
-    titleLarge = Base.titleLarge.copy(fontFeatureSettings = "tnum"),
-    titleMedium = Base.titleMedium.copy(fontFeatureSettings = "tnum"),
-    titleSmall = Base.titleSmall.copy(fontFeatureSettings = "tnum"),
-    bodyLarge = Base.bodyLarge.copy(fontFeatureSettings = "tnum"),
-    bodyMedium = Base.bodyMedium.copy(fontFeatureSettings = "tnum")
+    displaySmall = Base.displaySmall.copy(
+        fontSize = 34.sp,
+        lineHeight = 40.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.75).sp,
+        fontFeatureSettings = "tnum"
+    ),
+    headlineMedium = Base.headlineMedium.copy(
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.5).sp,
+        fontFeatureSettings = "tnum"
+    ),
+    headlineSmall = Base.headlineSmall.copy(
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-0.3).sp,
+        fontFeatureSettings = "tnum"
+    ),
+    titleLarge = Base.titleLarge.copy(
+        fontSize = 19.sp,
+        lineHeight = 25.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-0.2).sp,
+        fontFeatureSettings = "tnum"
+    ),
+    titleMedium = Base.titleMedium.copy(
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-0.1).sp,
+        fontFeatureSettings = "tnum"
+    ),
+    titleSmall = Base.titleSmall.copy(
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.Medium,
+        fontFeatureSettings = "tnum"
+    ),
+    bodyLarge = Base.bodyLarge.copy(
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        fontFeatureSettings = "tnum"
+    ),
+    bodyMedium = Base.bodyMedium.copy(
+        fontSize = 13.sp,
+        lineHeight = 19.sp,
+        fontFeatureSettings = "tnum"
+    ),
+    labelLarge = Base.labelLarge.copy(
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.SemiBold
+    ),
+    labelMedium = Base.labelMedium.copy(
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.Medium,
+        letterSpacing = 0.25.sp
+    ),
+    labelSmall = Base.labelSmall.copy(
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        fontWeight = FontWeight.Medium,
+        letterSpacing = 0.35.sp
+    )
 )

@@ -8,6 +8,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.biometric.BiometricPrompt
 import androidx.biometric.BiometricManager
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +47,7 @@ import br.com.comercio.domain.repository.AppSecurityRepository
 import br.com.comercio.domain.repository.EstablishmentRepository
 import br.com.comercio.presentation.ComercioApp
 import br.com.comercio.presentation.theme.ComercioTheme
+import br.com.comercio.presentation.theme.comercioColors
 import br.com.comercio.presentation.ui.common.UserErrorMessage
 import br.com.comercio.presentation.ui.setup.InitialSetupScreen
 import kotlinx.coroutines.CancellationException
@@ -335,11 +337,11 @@ private fun LockedScreen(message: String, onUnlock: () -> Unit) {
         ) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(1.dp, MaterialTheme.comercioColors.cardBorder),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surface
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                )
             ) {
                 Column(
                     modifier = Modifier

@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.com.comercio.R
+import br.com.comercio.presentation.theme.comercioColors
 import br.com.comercio.presentation.ui.common.IconActionButton
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -36,13 +37,14 @@ fun ComercioTopBar(
     onOpenSettings: () -> Unit,
     onOpenRecurring: () -> Unit = {}
 ) {
-    Column(modifier = Modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
+    Column(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
         CenterAlignedTopAppBar(
             title = {
                 if (isDashboard) {
                     Text(
                         establishmentName?.takeIf { it.isNotBlank() } ?: "Fluxo de Caixa",
                         style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -53,11 +55,8 @@ fun ComercioTopBar(
                             isNewRecurring -> stringResource(R.string.top_new_recurring)
                             else -> stringResource(currentLabel)
                         },
-                        fontWeight = if (currentLabel == R.string.nav_add || isNewRecurring) {
-                            FontWeight.Bold
-                        } else {
-                            null
-                        }
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             },
@@ -67,26 +66,26 @@ fun ComercioTopBar(
                         imageVector = Icons.Filled.Settings,
                         contentDescription = "Configurações",
                         onClick = onOpenSettings,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.62f),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        containerColor = MaterialTheme.colorScheme.surface,
                         visualSize = 40.dp,
-                        iconSize = 20.dp,
+                        iconSize = 19.dp,
                         touchTargetSize = 48.dp,
-                        showBorder = false,
-                        modifier = Modifier.padding(horizontal = 4.dp)
+                        showBorder = true,
+                        modifier = Modifier.padding(horizontal = 6.dp)
                     )
 
                     isEstablishment || isRecurring -> IconActionButton(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Voltar",
                         onClick = onNavigateBack,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.62f),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        containerColor = MaterialTheme.colorScheme.surface,
                         visualSize = 40.dp,
-                        iconSize = 20.dp,
+                        iconSize = 19.dp,
                         touchTargetSize = 48.dp,
-                        showBorder = false,
-                        modifier = Modifier.padding(horizontal = 4.dp)
+                        showBorder = true,
+                        modifier = Modifier.padding(horizontal = 6.dp)
                     )
                 }
             },
@@ -96,25 +95,25 @@ fun ComercioTopBar(
                         imageVector = Icons.Filled.Autorenew,
                         contentDescription = "Recorrências",
                         onClick = onOpenRecurring,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.62f),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        containerColor = MaterialTheme.colorScheme.surface,
                         visualSize = 40.dp,
-                        iconSize = 20.dp,
+                        iconSize = 19.dp,
                         touchTargetSize = 48.dp,
-                        showBorder = false,
-                        modifier = Modifier.padding(horizontal = 4.dp)
+                        showBorder = true,
+                        modifier = Modifier.padding(horizontal = 6.dp)
                     )
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                titleContentColor = MaterialTheme.colorScheme.onSurface,
-                navigationIconContentColor = MaterialTheme.colorScheme.primary,
-                actionIconContentColor = MaterialTheme.colorScheme.primary
+                containerColor = MaterialTheme.colorScheme.background,
+                titleContentColor = MaterialTheme.colorScheme.onBackground,
+                navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
+                actionIconContentColor = MaterialTheme.colorScheme.onBackground
             )
         )
         HorizontalDivider(
-            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+            color = MaterialTheme.comercioColors.cardBorder,
             thickness = 1.dp
         )
     }

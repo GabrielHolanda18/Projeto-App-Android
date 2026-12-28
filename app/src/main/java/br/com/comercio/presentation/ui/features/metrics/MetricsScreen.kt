@@ -1,6 +1,7 @@
 package br.com.comercio.presentation.ui.features.metrics
 
 import android.content.pm.ApplicationInfo
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,10 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -109,9 +112,7 @@ private fun MetricsContent(
             style = MaterialTheme.typography.bodyMedium
         )
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
@@ -123,10 +124,34 @@ private fun MetricsContent(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                val chipColors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                val chipBorder = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = false,
+                    borderColor = MaterialTheme.comercioColors.cardBorder,
+                    selectedBorderColor = MaterialTheme.colorScheme.primary
+                )
                 MetricsPeriod.entries.forEach { period ->
+                    val isSelected = data.selectedPeriod == period
                     FilterChip(
-                        selected = data.selectedPeriod == period,
+                        selected = isSelected,
                         onClick = { onPeriodSelected(period) },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = chipColors,
+                        border = if (isSelected) {
+                            FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = true,
+                                selectedBorderColor = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            chipBorder
+                        },
                         label = {
                             Text(
                                 text = stringResource(
@@ -170,10 +195,11 @@ private fun MetricsContent(
         }
         Card(
             modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, MaterialTheme.comercioColors.cardBorder),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surface
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            )
         ) {
             Column(
                 modifier = Modifier

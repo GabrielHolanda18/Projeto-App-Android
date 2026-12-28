@@ -16,12 +16,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.Edit
@@ -46,13 +45,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import br.com.comercio.data.model.RecurringFrequency
 import br.com.comercio.data.model.TransactionType
+import br.com.comercio.presentation.theme.comercioColors
 import br.com.comercio.presentation.ui.features.add.components.CategoryDropdown
 import br.com.comercio.presentation.ui.features.add.components.FormTextField
 import br.com.comercio.presentation.ui.features.add.components.FrequencyDropdown
+import br.com.comercio.presentation.ui.features.add.components.ServicePresetChips
+import br.com.comercio.presentation.ui.features.recurring.RecurringEditStart
 import br.com.comercio.presentation.ui.features.recurring.components.DueDaySelector
 import br.com.comercio.presentation.ui.features.recurring.components.ServicePreset
-import br.com.comercio.presentation.ui.features.recurring.RecurringEditStart
-import br.com.comercio.presentation.ui.features.add.components.ServicePresetChips
 import br.com.comercio.presentation.ui.features.recurring.components.ServicePresets
 import kotlinx.coroutines.launch
 
@@ -110,6 +110,7 @@ fun AddTransactionScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .imePadding()
     ) {
         Column(
@@ -120,7 +121,7 @@ fun AddTransactionScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             TransactionTypeSelector(
                 selected = formState.type,
                 onSelect = onTypeSelected,
@@ -235,8 +236,8 @@ fun AddTransactionScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .height(56.dp),
-            shape = CircleShape
+                .height(54.dp),
+            shape = RoundedCornerShape(16.dp)
         ) {
             if (saving) {
                 CircularProgressIndicator(
@@ -245,11 +246,14 @@ fun AddTransactionScreen(
                     color = MaterialTheme.colorScheme.onPrimary
                 )
             } else {
-                Text(if (isEditing) "Atualizar" else "Salvar")
+                Text(
+                    text = if (isEditing) "Atualizar" else "Salvar",
+                    style = MaterialTheme.typography.labelLarge
+                )
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(20.dp))
     }
 
     if (uiState is AddTransactionUiState.AwaitingRecurringEditChoice) {
@@ -307,18 +311,19 @@ private fun RecurringToggle(
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean
 ) {
+    val cardBorder = MaterialTheme.comercioColors.cardBorder
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .border(
                 width = 1.dp,
-                color = if (checked) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outline,
-                shape = RoundedCornerShape(16.dp)
+                color = if (checked) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                else cardBorder,
+                shape = RoundedCornerShape(18.dp)
             )
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {

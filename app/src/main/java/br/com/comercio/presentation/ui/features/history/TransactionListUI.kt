@@ -3,6 +3,7 @@ package br.com.comercio.presentation.ui.features.history
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.DraggableAnchors
@@ -152,11 +153,7 @@ private fun TransactionItemRow(
         ),
         label = "historySwipeHint"
     )
-    val actionBackground = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
-        Color(0xFF242424)
-    } else {
-        Color(0xFFE0E0E0)
-    }
+    val actionBackground = MaterialTheme.colorScheme.surfaceVariant
     LaunchedEffect(actionWidthPx, shouldShowSwipeHint) {
         swipeState.updateAnchors(
             DraggableAnchors {
@@ -195,12 +192,12 @@ private fun TransactionItemRow(
                             onConfirmProjection()
                             scope.launch { swipeState.snapTo(HistoryCardSwipeValue.Closed) }
                         },
-                        tint = Color.White,
-                        containerColor = Color(0xFF616161),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        containerColor = MaterialTheme.colorScheme.surface,
                         visualSize = 36.dp,
                         iconSize = 18.dp,
                         touchTargetSize = 40.dp,
-                        showBorder = false
+                        showBorder = true
                     )
                 } else {
                     IconActionButton(
@@ -210,12 +207,12 @@ private fun TransactionItemRow(
                             onEdit()
                             scope.launch { swipeState.snapTo(HistoryCardSwipeValue.Closed) }
                         },
-                        tint = Color.White,
-                        containerColor = Color(0xFF616161),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        containerColor = MaterialTheme.colorScheme.surface,
                         visualSize = 36.dp,
                         iconSize = 18.dp,
                         touchTargetSize = 40.dp,
-                        showBorder = false
+                        showBorder = true
                     )
                 }
 
@@ -231,7 +228,7 @@ private fun TransactionItemRow(
                         scope.launch { swipeState.snapTo(HistoryCardSwipeValue.Closed) }
                     },
                     tint = Color.White,
-                    containerColor = Color.Red,
+                    containerColor = semanticColors.expense,
                     visualSize = 36.dp,
                     iconSize = 18.dp,
                     touchTargetSize = 40.dp,
@@ -257,7 +254,8 @@ private fun TransactionItemRow(
                     )
                 }
                 .anchoredDraggable(swipeState, orientation = Orientation.Horizontal),
-            color = MaterialTheme.colorScheme.surfaceVariant,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, semanticColors.cardBorder),
             shape = HistoryCardShape
         ) {
             Row(
@@ -268,10 +266,10 @@ private fun TransactionItemRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Surface(
-                    color = accent.copy(alpha = 0.12f),
+                    color = accent.copy(alpha = 0.14f),
                     contentColor = accent,
-                    shape = CircleShape,
-                    modifier = Modifier.size(44.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.size(42.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(

@@ -1,7 +1,9 @@
 package br.com.comercio.presentation
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -26,14 +28,15 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import br.com.comercio.data.repository.RepositoryProvider
 import br.com.comercio.R
-import br.com.comercio.presentation.navigation.Destination
+import br.com.comercio.data.repository.RepositoryProvider
 import br.com.comercio.presentation.navigation.ADD_ROUTE
+import br.com.comercio.presentation.navigation.Destination
 import br.com.comercio.presentation.navigation.ESTABLISHMENT_ROUTE
-import br.com.comercio.presentation.navigation.RECURRING_FORM_ROUTE
 import br.com.comercio.presentation.navigation.RECURRING_EDIT_ROUTE
+import br.com.comercio.presentation.navigation.RECURRING_FORM_ROUTE
 import br.com.comercio.presentation.navigation.RECURRING_ROUTE
+import br.com.comercio.presentation.theme.comercioColors
 import br.com.comercio.presentation.ui.features.add.AddTransactionRoute
 import br.com.comercio.presentation.ui.features.dashboard.DashboardRoute
 import br.com.comercio.presentation.ui.features.establishment.EstablishmentRoute
@@ -44,7 +47,7 @@ import br.com.comercio.presentation.ui.features.recurring.RecurringRoute
 
 @Composable
 fun ComercioApp(
-    isDarkTheme: Boolean = false,
+    isDarkTheme: Boolean = true,
     onDarkThemeChanged: (Boolean) -> Unit = {}
 ) {
     val navController = rememberNavController()
@@ -87,45 +90,59 @@ fun ComercioApp(
             }
         },
         bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 8.dp
-            ) {
-                Destination.entries
-                    .filter { it.showInBottomBar }
-                    .forEach { destination ->
-                        val selected = currentRoute == destination.route
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                if (destination == Destination.DASHBOARD) {
-                                    navController.popBackStack(
-                                        Destination.DASHBOARD.route,
-                                        inclusive = false
-                                    )
-                                } else {
-                                    navController.navigate(destination.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
+            Column {
+                HorizontalDivider(
+                    color = MaterialTheme.comercioColors.cardBorder,
+                    thickness = 1.dp
+                )
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 0.dp
+                ) {
+                    Destination.entries
+                        .filter { it.showInBottomBar }
+                        .forEach { destination ->
+                            val selected = currentRoute == destination.route
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    if (destination == Destination.DASHBOARD) {
+                                        navController.popBackStack(
+                                            Destination.DASHBOARD.route,
+                                            inclusive = false
+                                        )
+                                    } else {
+                                        navController.navigate(destination.route) {
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
                                         }
-                                        launchSingleTop = true
-                                        restoreState = true
                                     }
-                                }
-                            },
-                            icon = {
-                                Icon(destination.icon, contentDescription = stringResource(destination.labelRes))
-                            },
-                            label = { Text(stringResource(destination.labelRes)) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                icon = {
+                                    Icon(
+                                        destination.icon,
+                                        contentDescription = stringResource(destination.labelRes)
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        stringResource(destination.labelRes),
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             )
-                        )
-                    }
+                        }
+                }
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }

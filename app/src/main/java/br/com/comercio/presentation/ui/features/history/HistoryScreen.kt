@@ -1,12 +1,14 @@
 package br.com.comercio.presentation.ui.features.history
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import br.com.comercio.domain.model.TransactionListItem
@@ -25,12 +27,18 @@ fun HistoryScreen(
     onDeleteTransaction: (TransactionListItem) -> Unit,
     onConfirmProjection: (TransactionListItem) -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        PeriodTabRow(
-            periods = MonthPeriod.entries.toList(),
-            selectedIndex = selectedPeriod.ordinal,
-            onPeriodSelected = onPeriodSelected
-        )
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            PeriodTabRow(
+                periods = MonthPeriod.entries.toList(),
+                selectedIndex = selectedPeriod.ordinal,
+                onPeriodSelected = onPeriodSelected
+            )
+        }
         when (uiState) {
             is UiState.Loading -> { /* shimmer */ }
             is UiState.Error -> Text(
@@ -41,11 +49,18 @@ fun HistoryScreen(
             is UiState.Success -> {
                 val grouped = uiState.data
                 if (grouped.isEmpty()) {
-                    Text(
-                        text = "Nenhum lançamento encontrado",
-                        modifier = Modifier.padding(16.dp),
-                        style = MaterialTheme.typography.bodyLarge
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Nenhum lançamento encontrado",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 } else {
                     TransactionListUI(
                         groups = grouped,

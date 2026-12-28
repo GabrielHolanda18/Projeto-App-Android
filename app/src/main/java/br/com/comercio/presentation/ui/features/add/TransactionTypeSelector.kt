@@ -1,19 +1,31 @@
 package br.com.comercio.presentation.ui.features.add
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import br.com.comercio.data.model.TransactionType
 import br.com.comercio.presentation.theme.DisabledContent
 import br.com.comercio.presentation.theme.comercioColors
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionTypeSelector(
     selected: TransactionType,
@@ -21,33 +33,70 @@ fun TransactionTypeSelector(
     enabled: Boolean
 ) {
     val semanticColors = MaterialTheme.comercioColors
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        TransactionType.entries.forEachIndexed { index, type ->
-            val isIncome = type == TransactionType.INCOME
-            SegmentedButton(
-                selected = selected == type,
-                onClick = { onSelect(type) },
-                shape = SegmentedButtonDefaults.itemShape(
-                    index = index,
-                    count = TransactionType.entries.size
-                ),
-                enabled = enabled,
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = if (isIncome) semanticColors.incomeContainer else semanticColors.expenseContainer,
-                    activeContentColor = if (isIncome) semanticColors.onIncomeContainer else semanticColors.onExpenseContainer,
-                    activeBorderColor = if (isIncome) semanticColors.income else semanticColors.expense,
-                    inactiveContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    inactiveBorderColor = MaterialTheme.colorScheme.outline,
-                    disabledActiveContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    disabledActiveContentColor = DisabledContent,
-                    disabledActiveBorderColor = MaterialTheme.colorScheme.outline,
-                    disabledInactiveContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    disabledInactiveContentColor = DisabledContent,
-                    disabledInactiveBorderColor = MaterialTheme.colorScheme.outline
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, semanticColors.cardBorder)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            TransactionType.entries.forEach { type ->
+                val isSelected = selected == type
+                val isIncome = type == TransactionType.INCOME
+                val targetContainer = when {
+                    !isSelected -> Color.Transparent
+                    isIncome -> semanticColors.incomeContainer
+                    else -> semanticColors.expenseContainer
+                }
+                val targetContent = when {
+                    !enabled -> DisabledContent
+                    !isSelected -> MaterialTheme.colorScheme.onSurfaceVariant
+                    isIncome -> semanticColors.incomeText
+                    else -> semanticColors.expenseText
+                }
+                val containerColor by animateColorAsState(
+                    targetValue = targetContainer,
+                    animationSpec = tween(180),
+                    label = "typeSelectorBg"
                 )
-            ) {
-                Text(if (isIncome) "Entrada" else "Saída")
+                val contentColor by animateColorAsState(
+                    targetValue = targetContent,
+                    animationSpec = tween(180),
+                    label = "typeSelectorFg"
+                )
+
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(enabled = enabled) { onSelect(type) },
+                    shape = RoundedCornerShape(12.dp),
+                    color = containerColor,
+                    border = if (isSelected) {
+                        BorderStroke(
+                            1.dp,
+                            (if (isIncome) semanticColors.income else semanticColors.expense)
+                                .copy(alpha = 0.45f)
+                        )
+                    } else {
+                        null
+                    }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = if (isIncome) "Entrada" else "Saída",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = contentColor
+                        )
+                    }
+                }
             }
         }
     }

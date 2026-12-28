@@ -7,10 +7,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,7 +30,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import br.com.comercio.presentation.theme.comercioColors
 import br.com.comercio.presentation.ui.common.formatCurrency
 import java.math.BigDecimal
@@ -48,7 +48,7 @@ fun DonutChart(
     val fillProgress by animateFloatAsState(
         targetValue = if (shouldAnimate) 1f else 0f,
         animationSpec = tween(
-            durationMillis = 900,
+            durationMillis = 800,
             easing = FastOutSlowInEasing
         ),
         label = "donutFill"
@@ -61,72 +61,77 @@ fun DonutChart(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .aspectRatio(1f)
-            .padding(16.dp),
+            .height(216.dp)
+            .padding(vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
         val semanticColors = MaterialTheme.comercioColors
         val haloColor = MaterialTheme.colorScheme.surfaceVariant
-        Canvas(Modifier.fillMaxSize()) {
-            val strokeWidth = size.minDimension * 0.16f
-            val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
-            val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
-            if (validSlices.isEmpty()) {
-                drawArc(
-                    color = haloColor,
-                    startAngle = 0f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
-                )
-            } else {
-                val gapDegrees = if (validSlices.size > 1) 2f else 0f
-                var sweepAccumulated = 0f
-                validSlices.forEachIndexed { index, slice ->
-                    val fullSweep = if (index == validSlices.lastIndex) {
-                        360f - sweepAccumulated
-                    } else {
-                        slice.second / totalFraction * 360f
+        Box(
+            modifier = Modifier.size(196.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val strokeWidth = size.minDimension * 0.11f
+                val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+                val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
+                if (validSlices.isEmpty()) {
+                    drawArc(
+                        color = haloColor,
+                        startAngle = 0f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+                    )
+                } else {
+                    val gapDegrees = if (validSlices.size > 1) 4f else 0f
+                    var sweepAccumulated = 0f
+                    validSlices.forEachIndexed { index, slice ->
+                        val fullSweep = if (index == validSlices.lastIndex) {
+                            360f - sweepAccumulated
+                        } else {
+                            slice.second / totalFraction * 360f
+                        }
+                        val animatedSweep = (fullSweep - gapDegrees) * fillProgress
+                        if (animatedSweep > 0f) {
+                            drawArc(
+                                color = slice.first,
+                                startAngle = -90f + sweepAccumulated + (gapDegrees / 2f),
+                                sweepAngle = animatedSweep,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                            )
+                        }
+                        sweepAccumulated += fullSweep
                     }
-                    val animatedSweep = (fullSweep - gapDegrees) * fillProgress
-                    if (animatedSweep > 0f) {
-                        drawArc(
-                            color = slice.first,
-                            startAngle = -90f + sweepAccumulated + (gapDegrees / 2f),
-                            sweepAngle = animatedSweep,
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = arcSize,
-                            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                        )
-                    }
-                    sweepAccumulated += fullSweep
                 }
             }
-        }
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = "Saldo Atual",
-                fontSize = 12.sp,
-                color = Color.Gray,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = formatCurrency(net),
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                color = if (net.signum() < 0) {
-                    semanticColors.expenseText
-                } else {
-                    semanticColors.incomeText
-                }
-            )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "Saldo Atual",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = formatCurrency(net),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    color = if (net.signum() < 0) {
+                        semanticColors.expenseText
+                    } else {
+                        semanticColors.incomeText
+                    }
+                )
+            }
         }
     }
 }
