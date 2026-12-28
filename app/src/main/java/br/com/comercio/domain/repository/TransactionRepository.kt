@@ -1,6 +1,7 @@
 package br.com.comercio.domain.repository
 
 import br.com.comercio.data.local.database.dao.CategoryTotal
+import br.com.comercio.data.local.database.dao.MonthlyExpenseTotal
 import br.com.comercio.data.local.database.dao.PeriodSummary
 import br.com.comercio.data.local.database.dao.PeriodTotals
 import br.com.comercio.data.model.TransactionEntity
@@ -24,6 +25,8 @@ interface TransactionRepository {
     fun observeSummaryWeek(start: Long, end: Long): Flow<List<PeriodSummary>>
 
     fun observeSummaryMonth(start: Long, end: Long): Flow<List<PeriodSummary>>
+
+    fun observeMonthlyExpenses(start: Long, end: Long): Flow<List<MonthlyExpenseTotal>>
 
     fun observeSummaryYear(start: Long, end: Long): Flow<List<PeriodSummary>>
 

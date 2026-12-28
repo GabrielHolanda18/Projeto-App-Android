@@ -6,6 +6,23 @@
     <string name="top_new_transaction">Nova Transação</string>
     <string name="top_new_recurring">Nova Recorrência</string>
     <string name="nav_history">Histórico</string>
+    <string name="nav_metrics">Métricas</string>
+    <plurals name="metrics_title">
+        <item quantity="one">Gastos do último mês</item>
+        <item quantity="other">Gastos dos últimos %1$d meses</item>
+    </plurals>
+    <string name="metrics_description">Compare os gastos realizados em cada mês e identifique mudanças rapidamente.</string>
+    <string name="metrics_period_label">Período de comparação</string>
+    <string name="metrics_period_3">3 meses</string>
+    <string name="metrics_period_6">6 meses</string>
+    <string name="metrics_period_12">12 meses</string>
+    <string name="metrics_sample_data">Dados de exemplo</string>
+    <string name="metrics_sample_refresh">Novos valores</string>
+    <string name="metrics_sample_caption">Demonstração com valores fictícios. Nenhum lançamento será salvo.</string>
+    <string name="metrics_chart_title">Gastos realizados</string>
+    <string name="metrics_current_month">Mês atual</string>
+    <string name="metrics_empty">Seus gastos aparecerão aqui assim que houver lançamentos no período.</string>
+    <string name="metrics_bar_description">%1$s, gastos de %2$s</string>
     <string name="nav_establishment">Configurações</string>
     <string name="nav_recurring">Recorrências</string>
     <string name="recurring_title">Assinaturas e Recorrências</string>

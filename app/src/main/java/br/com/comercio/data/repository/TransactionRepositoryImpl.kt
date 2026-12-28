@@ -1,6 +1,7 @@
 package br.com.comercio.data.repository
 
 import br.com.comercio.data.local.database.dao.CategoryTotal
+import br.com.comercio.data.local.database.dao.MonthlyExpenseTotal
 import br.com.comercio.data.local.database.dao.PeriodSummary
 import br.com.comercio.data.local.database.dao.PeriodTotals
 import br.com.comercio.data.local.database.dao.RecurringExclusionDao
@@ -55,6 +56,12 @@ class TransactionRepositoryImpl(
 
     override fun observeSummaryMonth(start: Long, end: Long): Flow<List<PeriodSummary>> =
         transactionReportDao.observeSumByMonth(start, end).distinctUntilChanged()
+
+    override fun observeMonthlyExpenses(
+        start: Long,
+        end: Long
+    ): Flow<List<MonthlyExpenseTotal>> =
+        transactionReportDao.observeMonthlyExpenses(start, end).distinctUntilChanged()
 
     override fun observeSummaryYear(start: Long, end: Long): Flow<List<PeriodSummary>> =
         transactionReportDao.observeSumByYear(start, end).distinctUntilChanged()

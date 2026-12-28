@@ -56,6 +56,24 @@ interface TransactionReportDao {
     @Query(
         """
         SELECT
+            strftime('%Y-%m', timestamp / 1000, 'unixepoch', 'localtime') AS periodKey,
+            COALESCE(SUM(amount), 0) AS total
+        FROM transactions
+        WHERE type = 'EXPENSE'
+          AND timestamp >= :startInclusive
+          AND timestamp < :endExclusive
+        GROUP BY periodKey
+        ORDER BY periodKey ASC
+        """
+    )
+    fun observeMonthlyExpenses(
+        startInclusive: Long,
+        endExclusive: Long
+    ): Flow<List<MonthlyExpenseTotal>>
+
+    @Query(
+        """
+        SELECT
             strftime('%Y', timestamp / 1000, 'unixepoch', 'localtime') AS periodKey,
             COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE 0 END), 0) AS totalIncome,
             COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN amount ELSE 0 END), 0) AS totalExpense,

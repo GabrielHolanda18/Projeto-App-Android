@@ -38,6 +38,7 @@ import br.com.comercio.presentation.ui.features.add.AddTransactionRoute
 import br.com.comercio.presentation.ui.features.dashboard.DashboardRoute
 import br.com.comercio.presentation.ui.features.establishment.EstablishmentRoute
 import br.com.comercio.presentation.ui.features.history.HistoryRoute
+import br.com.comercio.presentation.ui.features.metrics.MetricsRoute
 import br.com.comercio.presentation.ui.features.recurring.RecurringFormRoute
 import br.com.comercio.presentation.ui.features.recurring.RecurringRoute
 
@@ -171,6 +172,9 @@ fun ComercioApp(
             }
             composable(Destination.HISTORY.route) {
                 HistoryRoute(snackbarHostState, navController)
+            }
+            composable(Destination.METRICS.route) {
+                MetricsRoute()
             }
             composable(ESTABLISHMENT_ROUTE) {
                 EstablishmentRoute(
