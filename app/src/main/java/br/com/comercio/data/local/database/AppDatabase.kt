@@ -7,12 +7,14 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import br.com.comercio.data.local.database.dao.CategoryBudgetDao
 import br.com.comercio.data.local.database.dao.RecurringExclusionDao
 import br.com.comercio.data.local.database.dao.RecurringTransactionDao
 import br.com.comercio.data.local.database.dao.RecurringTransactionVersionDao
 import br.com.comercio.data.local.database.dao.TransactionDao
 import br.com.comercio.data.local.database.dao.TransactionReportDao
 import br.com.comercio.data.local.security.KeyManager
+import br.com.comercio.data.model.CategoryBudgetEntity
 import br.com.comercio.data.model.RecurringExclusionEntity
 import br.com.comercio.data.model.RecurringFrequency
 import br.com.comercio.data.model.RecurringTransactionEntity
@@ -29,9 +31,10 @@ import java.util.Calendar
         TransactionEntity::class,
         RecurringTransactionEntity::class,
         RecurringTransactionVersionEntity::class,
-        RecurringExclusionEntity::class
+        RecurringExclusionEntity::class,
+        CategoryBudgetEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -46,6 +49,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun recurringTransactionVersionDao(): RecurringTransactionVersionDao
 
     abstract fun recurringExclusionDao(): RecurringExclusionDao
+
+    abstract fun categoryBudgetDao(): CategoryBudgetDao
 
     companion object {
         private const val DB_NAME = "comercio.db"
@@ -278,6 +283,18 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `category_budgets` (" +
+                        "`category` TEXT NOT NULL, " +
+                        "`monthlyLimitCents` INTEGER NOT NULL, " +
+                        "`updatedAt` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`category`))"
+                )
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: build(context).also { instance = it }
@@ -301,7 +318,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_2_3,
                     MIGRATION_3_4,
                     MIGRATION_4_5,
-                    MIGRATION_5_6
+                    MIGRATION_5_6,
+                    MIGRATION_6_7
                 )
                 .build()
         }

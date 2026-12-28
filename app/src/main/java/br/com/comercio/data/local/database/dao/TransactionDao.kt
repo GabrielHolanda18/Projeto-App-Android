@@ -35,6 +35,9 @@ abstract class TransactionDao {
     @Query("SELECT * FROM transactions ORDER BY timestamp DESC LIMIT :limit")
     abstract fun observeLatest(limit: Int): Flow<List<TransactionEntity>>
 
+    @Query("SELECT * FROM transactions ORDER BY timestamp DESC LIMIT :limit")
+    abstract fun observeRecent(limit: Int = 5): Flow<List<TransactionEntity>>
+
     @Query("SELECT * FROM transactions WHERE type = :type ORDER BY timestamp DESC")
     abstract fun observeByType(type: TransactionType): Flow<List<TransactionEntity>>
 

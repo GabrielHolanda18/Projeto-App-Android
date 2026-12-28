@@ -35,8 +35,11 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +58,8 @@ import br.com.comercio.presentation.ui.features.add.components.AmountKeypad
 import br.com.comercio.presentation.ui.features.add.components.CategoryDropdown
 import br.com.comercio.presentation.ui.features.add.components.FormTextField
 import br.com.comercio.presentation.ui.features.add.components.FrequencyDropdown
+import br.com.comercio.presentation.ui.features.add.components.ReceiptScanSection
+import br.com.comercio.presentation.ui.features.add.components.ReceiptSourceDialog
 import br.com.comercio.presentation.ui.features.add.components.ServicePresetChips
 import br.com.comercio.presentation.ui.features.add.components.applyAmountKeypadKey
 import br.com.comercio.presentation.ui.features.recurring.RecurringEditStart
@@ -82,10 +87,18 @@ fun AddTransactionScreen(
     onSubmit: () -> Unit,
     onRecurringEditScopeSelected: (RecurringEditScope) -> Unit,
     onRecurringEditStartSelected: (RecurringEditStart) -> Unit,
-    isEditing: Boolean = false
+    isEditing: Boolean = false,
+    ocrState: ReceiptOcrState = ReceiptOcrState.Idle,
+    onScanFromCamera: () -> Unit = {},
+    onScanFromGallery: () -> Unit = {},
+    onDismissOcrStatus: () -> Unit = {},
+    onClearReceiptDate: () -> Unit = {}
 ) {
     val errors = (uiState as? AddTransactionUiState.ValidationError)?.errors.orEmpty()
     val saving = uiState is AddTransactionUiState.Saving
+    val scanning = ocrState is ReceiptOcrState.Scanning
+    val busy = saving || scanning
+    var showReceiptSourceDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
     val focusManager = LocalFocusManager.current
@@ -137,7 +150,19 @@ fun AddTransactionScreen(
                     focusManager.clearFocus()
                     onTypeSelected(type)
                 },
-                enabled = !saving
+                enabled = !busy
+            )
+
+            ReceiptScanSection(
+                ocrState = ocrState,
+                receiptDateMillis = formState.receiptDateMillis,
+                enabled = !saving,
+                onScanClick = {
+                    focusManager.clearFocus()
+                    showReceiptSourceDialog = true
+                },
+                onDismissStatus = onDismissOcrStatus,
+                onClearReceiptDate = onClearReceiptDate
             )
 
             AmountDisplay(
@@ -147,7 +172,7 @@ fun AddTransactionScreen(
             )
 
             AmountKeypad(
-                enabled = !saving,
+                enabled = !busy,
                 onKeyPress = { key ->
                     focusManager.clearFocus()
                     val updated = applyAmountKeypadKey(formState.amountText, key)
@@ -184,7 +209,7 @@ fun AddTransactionScreen(
                             descriptionFocusRequester.requestFocus()
                         }
                     },
-                    enabled = !saving
+                    enabled = !busy
                 )
             }
 
@@ -211,7 +236,7 @@ fun AddTransactionScreen(
             RecurringToggle(
                 checked = formState.isRecurring,
                 onCheckedChange = onRecurringChanged,
-                enabled = !saving
+                enabled = !busy
             )
 
             AnimatedVisibility(
@@ -253,7 +278,7 @@ fun AddTransactionScreen(
                         focusManager.clearFocus()
                         onSubmit()
                     },
-                    enabled = !saving,
+                    enabled = !busy,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = semanticColors.accentIndigo,
                         contentColor = Color.White,
@@ -328,6 +353,20 @@ fun AddTransactionScreen(
                 TextButton(onClick = {
                     onRecurringEditStartSelected(RecurringEditStart.NEXT_MONTH)
                 }) { Text("Próximo mês") }
+            }
+        )
+    }
+
+    if (showReceiptSourceDialog) {
+        ReceiptSourceDialog(
+            onDismiss = { showReceiptSourceDialog = false },
+            onSelectCamera = {
+                showReceiptSourceDialog = false
+                onScanFromCamera()
+            },
+            onSelectGallery = {
+                showReceiptSourceDialog = false
+                onScanFromGallery()
             }
         )
     }

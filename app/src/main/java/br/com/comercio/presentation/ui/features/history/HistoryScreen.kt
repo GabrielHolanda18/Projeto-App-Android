@@ -9,13 +9,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,11 +31,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.com.comercio.domain.model.TransactionListItem
 import br.com.comercio.presentation.theme.comercioColors
 import br.com.comercio.presentation.ui.common.MonthPeriod
 import br.com.comercio.presentation.ui.common.UiState
+import br.com.comercio.presentation.ui.common.categoryIconFor
 import br.com.comercio.presentation.ui.features.dashboard.PeriodTabRow
 
 @Composable
@@ -49,9 +54,20 @@ fun HistoryScreen(
     onLoadMore: () -> Unit,
     onEditTransaction: (String) -> Unit,
     onDeleteTransaction: (TransactionListItem) -> Unit,
-    onConfirmProjection: (TransactionListItem) -> Unit
+    onConfirmProjection: (TransactionListItem) -> Unit,
+    selectedCategory: String? = null,
+    availableCategories: List<String> = emptyList(),
+    selectedDateRange: HistoryDateRange = HistoryDateRange.ALL,
+    onCategorySelected: (String?) -> Unit = {},
+    onDateRangeSelected: (HistoryDateRange) -> Unit = {}
 ) {
-    val hasActiveFilter = searchQuery.isNotBlank() || selectedFilter != HistoryFilter.ALL
+    val activeFilterCount = countActiveHistoryFilters(
+        searchQuery = searchQuery,
+        selectedFilter = selectedFilter,
+        selectedCategory = selectedCategory,
+        selectedDateRange = selectedDateRange
+    )
+    val hasActiveFilter = activeFilterCount > 0
 
     Column(
         modifier = Modifier
@@ -61,6 +77,9 @@ fun HistoryScreen(
         SearchBarUI(
             value = searchQuery,
             onValueChange = onSearchQueryChanged,
+            hasActiveFilters = hasActiveFilter,
+            activeFilterCount = activeFilterCount,
+            onClearFilters = onClearFilters,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
         )
 
@@ -72,13 +91,32 @@ fun HistoryScreen(
             )
         }
 
+        HistoryDateRangeRow(
+            selected = selectedDateRange,
+            onSelected = onDateRangeSelected,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 6.dp)
+        )
+
         HistoryFilterRow(
             selected = selectedFilter,
             onSelected = onFilterSelected,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 8.dp)
+                .padding(bottom = if (availableCategories.isNotEmpty()) 6.dp else 8.dp)
         )
+
+        if (availableCategories.isNotEmpty()) {
+            HistoryCategoryRow(
+                categories = availableCategories,
+                selectedCategory = selectedCategory,
+                onCategorySelected = onCategorySelected,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp)
+            )
+        }
 
         when (uiState) {
             is UiState.Loading -> { /* shimmer */ }
@@ -225,6 +263,175 @@ private fun HistoryFilterChip(
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 color = contentColor
+            )
+        }
+    }
+}
+
+@Composable
+private fun HistoryDateRangeRow(
+    selected: HistoryDateRange,
+    onSelected: (HistoryDateRange) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LazyRow(
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items(HistoryDateRange.entries, key = { "date-range-${it.name}" }) { range ->
+            HistoryDateRangeChip(
+                label = range.label,
+                selected = range == selected,
+                onClick = { onSelected(range) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun HistoryDateRangeChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val semanticColors = MaterialTheme.comercioColors
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) semanticColors.accentIndigo else MaterialTheme.colorScheme.surface,
+        animationSpec = tween(180),
+        label = "historyDateRangeBg"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(180),
+        label = "historyDateRangeFg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) semanticColors.accentIndigo else semanticColors.cardBorder,
+        animationSpec = tween(180),
+        label = "historyDateRangeBorder"
+    )
+
+    Surface(
+        modifier = Modifier
+            .height(32.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        shape = CircleShape,
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 12.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = contentColor
+            )
+        }
+    }
+}
+
+@Composable
+private fun HistoryCategoryRow(
+    categories: List<String>,
+    selectedCategory: String?,
+    onCategorySelected: (String?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LazyRow(
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item(key = "category-all") {
+            HistoryCategoryChip(
+                label = "Todas",
+                categoryForIcon = null,
+                selected = selectedCategory == null,
+                onClick = { onCategorySelected(null) }
+            )
+        }
+        items(categories, key = { "category-${it.lowercase()}" }) { category ->
+            HistoryCategoryChip(
+                label = category,
+                categoryForIcon = category,
+                selected = selectedCategory != null &&
+                    category.equals(selectedCategory, ignoreCase = true),
+                onClick = { onCategorySelected(category) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun HistoryCategoryChip(
+    label: String,
+    categoryForIcon: String?,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val semanticColors = MaterialTheme.comercioColors
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) {
+            semanticColors.accentIndigo.copy(alpha = 0.16f)
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        animationSpec = tween(180),
+        label = "historyCategoryBg"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) {
+            semanticColors.accentIndigo
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(180),
+        label = "historyCategoryFg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) {
+            semanticColors.accentIndigo.copy(alpha = 0.5f)
+        } else {
+            semanticColors.cardBorder
+        },
+        animationSpec = tween(180),
+        label = "historyCategoryBorder"
+    )
+
+    Surface(
+        modifier = Modifier
+            .height(32.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        shape = CircleShape,
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (categoryForIcon != null) {
+                Icon(
+                    imageVector = categoryIconFor(categoryForIcon),
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

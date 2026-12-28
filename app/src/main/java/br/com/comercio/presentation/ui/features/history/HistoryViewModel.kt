@@ -14,6 +14,8 @@ import br.com.comercio.domain.repository.TransactionRepository
 import br.com.comercio.presentation.ui.common.MonthPeriod
 import br.com.comercio.presentation.ui.common.UiState
 import br.com.comercio.presentation.ui.common.UserErrorMessage
+import java.util.Calendar
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,13 +39,118 @@ enum class HistoryFilter(val label: String) {
     PROJECTED("Previstos")
 }
 
+enum class HistoryDateRange(val label: String) {
+    ALL("Todos"),
+    LAST_7_DAYS("7 dias"),
+    LAST_30_DAYS("30 dias"),
+    THIS_MONTH("Este mês");
+
+    fun bounds(referenceMillis: Long): Pair<Long, Long>? {
+        if (this == ALL) return null
+        val startCal = Calendar.getInstance().apply {
+            timeInMillis = referenceMillis
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val endCal = startCal.clone() as Calendar
+        return when (this) {
+            ALL -> null
+            LAST_7_DAYS -> {
+                startCal.add(Calendar.DAY_OF_YEAR, -6)
+                endCal.add(Calendar.DAY_OF_YEAR, 1)
+                startCal.timeInMillis to endCal.timeInMillis
+            }
+            LAST_30_DAYS -> {
+                startCal.add(Calendar.DAY_OF_YEAR, -29)
+                endCal.add(Calendar.DAY_OF_YEAR, 1)
+                startCal.timeInMillis to endCal.timeInMillis
+            }
+            THIS_MONTH -> {
+                startCal.set(Calendar.DAY_OF_MONTH, 1)
+                endCal.set(Calendar.DAY_OF_MONTH, 1)
+                endCal.add(Calendar.MONTH, 1)
+                startCal.timeInMillis to endCal.timeInMillis
+            }
+        }
+    }
+}
+
+internal fun extractAvailableCategories(
+    rows: List<TransactionListItem>,
+    selectedCategory: String? = null
+): List<String> {
+    val locale = Locale.forLanguageTag("pt-BR")
+    val byKey = linkedMapOf<String, String>()
+    rows.forEach { item ->
+        val trimmed = item.transaction.category.trim()
+        if (trimmed.isNotEmpty()) {
+            val key = trimmed.lowercase(locale)
+            if (!byKey.containsKey(key)) {
+                byKey[key] = trimmed
+            }
+        }
+    }
+    val active = selectedCategory?.trim()?.takeIf { it.isNotEmpty() }
+    if (active != null) {
+        val key = active.lowercase(locale)
+        if (!byKey.containsKey(key)) {
+            byKey[key] = active
+        }
+    }
+    return byKey.values.sortedWith(String.CASE_INSENSITIVE_ORDER)
+}
+
+internal fun applyHistoryFilters(
+    rows: List<TransactionListItem>,
+    searchQuery: String,
+    filter: HistoryFilter,
+    selectedCategory: String?,
+    dateRange: HistoryDateRange,
+    referenceMillis: Long
+): List<TransactionListItem> {
+    val trimmedQuery = searchQuery.trim()
+    val trimmedCategory = selectedCategory?.trim()?.takeIf { it.isNotEmpty() }
+    val dateBounds = dateRange.bounds(referenceMillis)
+
+    return rows.filter { item ->
+        val matchesFilter = when (filter) {
+            HistoryFilter.ALL -> true
+            HistoryFilter.INCOME -> item.transaction.type == TransactionType.INCOME
+            HistoryFilter.EXPENSE -> item.transaction.type == TransactionType.EXPENSE
+            HistoryFilter.PROJECTED -> item.isProjected
+        }
+        val matchesCategory = trimmedCategory == null ||
+            item.transaction.category.trim().equals(trimmedCategory, ignoreCase = true)
+        val matchesDateRange = dateBounds == null ||
+            (item.transaction.timestamp >= dateBounds.first &&
+                item.transaction.timestamp < dateBounds.second)
+        val matchesQuery = trimmedQuery.isEmpty() ||
+            item.transaction.category.contains(trimmedQuery, ignoreCase = true) ||
+            item.transaction.description.contains(trimmedQuery, ignoreCase = true)
+        matchesFilter && matchesCategory && matchesDateRange && matchesQuery
+    }
+}
+
+internal fun countActiveHistoryFilters(
+    searchQuery: String,
+    selectedFilter: HistoryFilter,
+    selectedCategory: String?,
+    selectedDateRange: HistoryDateRange
+): Int = listOf(
+    searchQuery.isNotBlank(),
+    selectedFilter != HistoryFilter.ALL,
+    !selectedCategory.isNullOrBlank(),
+    selectedDateRange != HistoryDateRange.ALL
+).count { it }
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class HistoryViewModel(
     private val repository: TransactionRepository,
-    private val recurringRepository: RecurringTransactionRepository
+    private val recurringRepository: RecurringTransactionRepository,
+    private val referenceMillis: Long = System.currentTimeMillis()
 ) : ViewModel() {
-
-    private val referenceMillis = System.currentTimeMillis()
 
     private val _selectedPeriod = MutableStateFlow(currentMonth(referenceMillis))
     val selectedPeriod: StateFlow<MonthPeriod> = _selectedPeriod.asStateFlow()
@@ -51,20 +158,30 @@ class HistoryViewModel(
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
     private val _selectedFilter = MutableStateFlow(HistoryFilter.ALL)
     val selectedFilter: StateFlow<HistoryFilter> = _selectedFilter.asStateFlow()
+    private val _selectedCategory = MutableStateFlow<String?>(null)
+    val selectedCategory: StateFlow<String?> = _selectedCategory.asStateFlow()
+    private val _selectedDateRange = MutableStateFlow(HistoryDateRange.ALL)
+    val selectedDateRange: StateFlow<HistoryDateRange> = _selectedDateRange.asStateFlow()
     private val allHistoryLimit = MutableStateFlow(INITIAL_HISTORY_LIMIT)
     private val loadedAllHistoryCount = MutableStateFlow(0)
 
     val canLoadMore: StateFlow<Boolean> = combine(
         _selectedPeriod,
+        _selectedDateRange,
         allHistoryLimit,
         loadedAllHistoryCount
-    ) { period, limit, loadedCount ->
-        period == MonthPeriod.GERAL && loadedCount >= limit
+    ) { period, dateRange, limit, loadedCount ->
+        dateRange == HistoryDateRange.ALL && period == MonthPeriod.GERAL && loadedCount >= limit
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
-    private val rowsFlow = _selectedPeriod
-        .flatMapLatest { period ->
-            if (period == MonthPeriod.GERAL) {
+    private val rowsFlow = combine(_selectedPeriod, _selectedDateRange) { period, dateRange ->
+        period to dateRange
+    }
+        .flatMapLatest { (period, dateRange) ->
+            val quickBounds = dateRange.bounds(referenceMillis)
+            if (quickBounds != null) {
+                repository.observeMonthRows(quickBounds.first, quickBounds.second)
+            } else if (period == MonthPeriod.GERAL) {
                 allHistoryLimit.flatMapLatest { limit ->
                     repository.observeLatest(limit).map { transactions ->
                         loadedAllHistoryCount.value = transactions.size
@@ -80,21 +197,31 @@ class HistoryViewModel(
         }
         .distinctUntilChanged()
 
+    val availableCategories: StateFlow<List<String>> =
+        combine(rowsFlow, _selectedCategory) { rows, selectedCategory ->
+            extractAvailableCategories(rows, selectedCategory)
+        }
+            .catch { emit(emptyList()) }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val uiState: StateFlow<UiState<Map<String, List<TransactionListItem>>>> =
-        combine(rowsFlow, _searchQuery, _selectedFilter) { rows, query, filter ->
-            val trimmedQuery = query.trim()
-            val filtered = rows.filter { item ->
-                val matchesFilter = when (filter) {
-                    HistoryFilter.ALL -> true
-                    HistoryFilter.INCOME -> item.transaction.type == TransactionType.INCOME
-                    HistoryFilter.EXPENSE -> item.transaction.type == TransactionType.EXPENSE
-                    HistoryFilter.PROJECTED -> item.isProjected
-                }
-                val matchesQuery = trimmedQuery.isEmpty() ||
-                    item.transaction.category.contains(trimmedQuery, ignoreCase = true) ||
-                    item.transaction.description.contains(trimmedQuery, ignoreCase = true)
-                matchesFilter && matchesQuery
-            }
+        combine(
+            rowsFlow,
+            _searchQuery,
+            _selectedFilter,
+            _selectedCategory,
+            _selectedDateRange
+        ) { rows, query, filter, category, dateRange ->
+            val filtered = applyHistoryFilters(
+                rows = rows,
+                searchQuery = query,
+                filter = filter,
+                selectedCategory = category,
+                dateRange = dateRange,
+                referenceMillis = referenceMillis
+            )
             val grouped = filtered.groupBy { friendlyDate(it.transaction.timestamp) }
             UiState.Success<Map<String, List<TransactionListItem>>>(grouped) as UiState<Map<String, List<TransactionListItem>>>
         }
@@ -111,6 +238,9 @@ class HistoryViewModel(
 
     fun selectPeriod(period: MonthPeriod) {
         _selectedPeriod.value = period
+        if (_selectedDateRange.value != HistoryDateRange.ALL) {
+            _selectedDateRange.value = HistoryDateRange.ALL
+        }
     }
 
     fun onSearchQueryChanged(query: String) {
@@ -121,9 +251,29 @@ class HistoryViewModel(
         _selectedFilter.value = filter
     }
 
+    fun selectCategory(category: String?) {
+        val normalized = category?.trim()?.takeIf { it.isNotEmpty() }
+        _selectedCategory.update { current ->
+            if (normalized != null &&
+                current != null &&
+                current.equals(normalized, ignoreCase = true)
+            ) {
+                null
+            } else {
+                normalized
+            }
+        }
+    }
+
+    fun selectDateRange(dateRange: HistoryDateRange) {
+        _selectedDateRange.value = dateRange
+    }
+
     fun clearFilters() {
         _searchQuery.value = ""
         _selectedFilter.value = HistoryFilter.ALL
+        _selectedCategory.value = null
+        _selectedDateRange.value = HistoryDateRange.ALL
     }
 
     fun loadMore() {

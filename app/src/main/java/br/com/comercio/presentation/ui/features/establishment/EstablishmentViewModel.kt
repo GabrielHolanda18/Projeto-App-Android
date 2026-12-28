@@ -31,12 +31,13 @@ class EstablishmentViewModel(
         _uiState.update { it.copy(input = value, error = null) }
     }
 
-    fun onProtectionChanged(enabled: Boolean) {
+    fun onProtectionChanged(enabled: Boolean, onSuccess: () -> Unit = {}) {
         if (_uiState.value.protectionEnabled == enabled) return
 
         securityRepository.setProtectionEnabled(enabled)
             .onSuccess {
                 _uiState.update { it.copy(protectionEnabled = enabled, error = null) }
+                onSuccess()
             }
             .onFailure { cause ->
                 _uiState.update {
@@ -86,6 +87,16 @@ class EstablishmentViewModel(
     fun onSavedHandled() {
         _uiState.update { it.copy(saved = false) }
     }
+
+    fun onPdfExportStarted() {
+        _uiState.update { it.copy(isExportingPdf = true) }
+    }
+
+    fun onPdfExportFinished() {
+        _uiState.update { it.copy(isExportingPdf = false) }
+    }
+
+    fun savedEstablishmentName(): String? = repository.read()
 
     companion object {
         private const val MAX_LENGTH = 40

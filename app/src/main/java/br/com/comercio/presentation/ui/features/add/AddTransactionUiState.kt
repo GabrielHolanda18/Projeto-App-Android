@@ -26,3 +26,14 @@ enum class RecurringEditScope {
     THIS_TRANSACTION,
     THIS_AND_FUTURE
 }
+
+sealed interface ReceiptOcrState {
+
+    data object Idle : ReceiptOcrState
+
+    data object Scanning : ReceiptOcrState
+
+    data class Success(val message: String) : ReceiptOcrState
+
+    data class Error(val message: String) : ReceiptOcrState
+}

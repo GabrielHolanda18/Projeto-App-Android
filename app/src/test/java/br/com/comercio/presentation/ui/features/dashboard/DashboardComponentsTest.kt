@@ -8,6 +8,7 @@ import br.com.comercio.domain.repository.TransactionRepository
 import br.com.comercio.presentation.ui.common.UiState
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import java.math.BigDecimal
 import java.util.Calendar
 import kotlinx.coroutines.Dispatchers
@@ -144,7 +145,13 @@ class DashboardComponentsTest {
             )
         )
 
-        every { repository.observeAll() } returns flowOf(allTransactions)
+        val recentTransactions = allTransactions
+            .sortedByDescending { it.timestamp }
+            .take(DashboardViewModel.RECENT_TRANSACTIONS_LIMIT)
+
+        every {
+            repository.observeRecent(DashboardViewModel.RECENT_TRANSACTIONS_LIMIT)
+        } returns flowOf(recentTransactions)
         every { repository.observeMonthRows(any(), any()) } returns flowOf(monthRows)
 
         val viewModel = DashboardViewModel(repository)
@@ -159,6 +166,10 @@ class DashboardComponentsTest {
             listOf("Alimentação", "Transporte"),
             success.data.slices.map { it.categoryKey }
         )
+        verify(exactly = 1) {
+            repository.observeRecent(DashboardViewModel.RECENT_TRANSACTIONS_LIMIT)
+        }
+        verify(exactly = 0) { repository.observeAll() }
     }
 
     private fun calendarAt(year: Int, month: Int, day: Int, hour: Int, minute: Int): Long =

@@ -49,6 +49,35 @@ data class CashFlowSegment(
     val isRemainingBalance: Boolean = false
 )
 
+enum class BudgetStatus {
+    OK,
+    WARNING,
+    EXCEEDED
+}
+
+@Immutable
+data class CategoryBudgetProgress(
+    val category: String,
+    val spentCents: Long,
+    val limitCents: Long,
+    val remainingCents: Long,
+    val percentage: Float,
+    val progressFraction: Float,
+    val status: BudgetStatus
+) {
+    val spentAmount: BigDecimal
+        get() = BigDecimal.valueOf(spentCents, 2)
+
+    val limitAmount: BigDecimal
+        get() = BigDecimal.valueOf(limitCents, 2)
+
+    val remainingAmount: BigDecimal
+        get() = BigDecimal.valueOf(remainingCents, 2)
+
+    val exceededAmount: BigDecimal
+        get() = if (remainingCents < 0L) BigDecimal.valueOf(-remainingCents, 2) else BigDecimal.ZERO
+}
+
 @Immutable
 data class MetricsData(
     val months: List<MonthlyExpenseData>,
@@ -62,7 +91,10 @@ data class MetricsData(
     val savingsRate: Float? = null,
     val expenseCategories: List<CategoryBreakdownItem> = emptyList(),
     val incomeCategories: List<CategoryBreakdownItem> = emptyList(),
-    val flowSegments: List<CashFlowSegment> = emptyList()
+    val flowSegments: List<CashFlowSegment> = emptyList(),
+    val categoryBudgets: List<CategoryBudgetProgress> = emptyList(),
+    val availableBudgetCategories: List<String> = emptyList(),
+    val currentMonthLabel: String = ""
 ) {
     val hasExpenses: Boolean
         get() = months.any { it.total.signum() > 0 }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -29,6 +30,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -63,6 +65,7 @@ fun EstablishmentScreen(
     onProtectionChanged: (Boolean) -> Unit,
     isExportingCsv: Boolean,
     onExportCsv: () -> Unit,
+    onExportPdf: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showDisableProtectionDialog by remember { mutableStateOf(false) }
@@ -225,13 +228,13 @@ fun EstablishmentScreen(
                         style = MaterialTheme.typography.titleMedium
                     )
                     Text(
-                        text = "Exporte todos os lançamentos registrados para um arquivo CSV e escolha onde salvá-lo.",
+                        text = "Exporte seus lançamentos em CSV ou gere o relatório mensal em PDF e escolha onde salvá-lo.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Button(
                         onClick = onExportCsv,
-                        enabled = !isExportingCsv,
+                        enabled = !isExportingCsv && !uiState.isExportingPdf,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
@@ -257,6 +260,36 @@ fun EstablishmentScreen(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text("Exportar lançamentos (CSV)")
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = onExportPdf,
+                        enabled = !uiState.isExportingPdf && !isExportingCsv,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.primary
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                    ) {
+                        if (uiState.isExportingPdf) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text("Gerando PDF...")
+                        } else {
+                            Icon(
+                                imageVector = Icons.Filled.PictureAsPdf,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text("Exportar relatório mensal (PDF)")
                         }
                     }
                 }
