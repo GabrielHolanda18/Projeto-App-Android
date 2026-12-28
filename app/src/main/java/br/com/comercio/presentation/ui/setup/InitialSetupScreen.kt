@@ -1,5 +1,6 @@
 package br.com.comercio.presentation.ui.setup
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -31,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import br.com.comercio.presentation.theme.comercioColors
 
 @Composable
 fun InitialSetupScreen(
@@ -95,7 +98,10 @@ fun InitialSetupScreen(
                             step = SetupStep.SECURITY
                         }
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
                 ) {
                     Text("Continuar")
                 }
@@ -134,13 +140,19 @@ fun InitialSetupScreen(
                 ) {
                     OutlinedButton(
                         onClick = { step = SetupStep.NAME },
-                        modifier = Modifier.weight(1f)
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp)
                     ) {
                         Text("Voltar")
                     }
                     Button(
                         onClick = { onFinish(name.trim(), protectionEnabled) },
-                        modifier = Modifier.weight(1f)
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp)
                     ) {
                         Text("Concluir")
                     }
@@ -169,6 +181,11 @@ private fun SecurityOption(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = enabled, onClick = onClick),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (selected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.comercioColors.cardBorder
+        ),
         colors = CardDefaults.cardColors(
             containerColor = if (selected) {
                 MaterialTheme.colorScheme.primaryContainer

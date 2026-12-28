@@ -1,15 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-  <path
-      android:pathData="M39,61L39,61A5,5 0,0 1,44 66L44,72A5,5 0,0 1,39 77L39,77A5,5 0,0 1,34 72L34,66A5,5 0,0 1,39 61z"
-      android:fillColor="#16A34A"/>
-  <path
-      android:pathData="M54,51L54,51A5,5 0,0 1,59 56L59,72A5,5 0,0 1,54 77L54,77A5,5 0,0 1,49 72L49,56A5,5 0,0 1,54 51z"
-      android:fillColor="#DC2626"/>
-  <path
-      android:pathData="M69,41L69,41A5,5 0,0 1,74 46L74,72A5,5 0,0 1,69 77L69,77A5,5 0,0 1,64 72L64,46A5,5 0,0 1,69 41z"
-      android:fillColor="#16A34A"/>
+
+    <!-- Subtle inner ring (transparent fill, stays well inside 66dp safe zone) -->
+    <path
+        android:pathData="M54,54m-28,0a28,28 0,1 1,56 0a28,28 0,1 1,-56 0"
+        android:fillColor="#00000000"
+        android:strokeColor="#2E818CF8"
+        android:strokeWidth="1.1"/>
+
+    <!-- Bar 1 (Left - Electric Indigo) -->
+    <path android:pathData="M39,57L39,57A4.2,4.2 0,0 1,43.2 61.2L43.2,69.8A4.2,4.2 0,0 1,39 74L39,74A4.2,4.2 0,0 1,34.8 69.8L34.8,61.2A4.2,4.2 0,0 1,39 57z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="39"
+                android:startY="57"
+                android:endX="39"
+                android:endY="74"
+                android:type="linear">
+                <item android:color="#8B80FF" android:offset="0.0"/>
+                <item android:color="#5B4DF0" android:offset="1.0"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Bar 2 (Center - Vibrant Cyan) -->
+    <path android:pathData="M54,48L54,48A4.2,4.2 0,0 1,58.2 52.2L58.2,69.8A4.2,4.2 0,0 1,54 74L54,74A4.2,4.2 0,0 1,49.8 69.8L49.8,52.2A4.2,4.2 0,0 1,54 48z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="54"
+                android:startY="48"
+                android:endX="54"
+                android:endY="74"
+                android:type="linear">
+                <item android:color="#67E8F9" android:offset="0.0"/>
+                <item android:color="#2563EB" android:offset="1.0"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Bar 3 (Right - Emerald Mint) -->
+    <path android:pathData="M69,38L69,38A4.2,4.2 0,0 1,73.2 42.2L73.2,69.8A4.2,4.2 0,0 1,69 74L69,74A4.2,4.2 0,0 1,64.8 69.8L64.8,42.2A4.2,4.2 0,0 1,69 38z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="69"
+                android:startY="38"
+                android:endX="69"
+                android:endY="74"
+                android:type="linear">
+                <item android:color="#4ADE80" android:offset="0.0"/>
+                <item android:color="#16A34A" android:offset="1.0"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Ascending trend curve -->
+    <path
+        android:pathData="M37,49 Q53,43 69,31"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="37"
+                android:startY="49"
+                android:endX="69"
+                android:endY="31"
+                android:type="linear">
+                <item android:color="#A5B4FC" android:offset="0.0"/>
+                <item android:color="#38BDF8" android:offset="0.5"/>
+                <item android:color="#4ADE80" android:offset="1.0"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Glowing peak node -->
+    <path
+        android:pathData="M69,31m-3.2,0a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0"
+        android:fillColor="#4ADE80"/>
+    <path
+        android:pathData="M69,31m-1.4,0a1.4,1.4 0,1 1,2.8 0a1.4,1.4 0,1 1,-2.8 0"
+        android:fillColor="#FFFFFF"/>
 </vector>

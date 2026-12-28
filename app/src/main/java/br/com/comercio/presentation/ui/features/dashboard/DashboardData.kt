@@ -1,5 +1,6 @@
 package br.com.comercio.presentation.ui.features.dashboard
 
+import br.com.comercio.data.model.TransactionEntity
 import java.math.BigDecimal
 
 data class DashboardSlice(
@@ -16,5 +17,6 @@ data class DashboardData(
     val totalIncome: BigDecimal,
     val totalExpense: BigDecimal,
     val projectedNet: BigDecimal,
-    val slices: List<DashboardSlice>
+    val slices: List<DashboardSlice>,
+    val recentTransactions: List<TransactionEntity> = emptyList()
 )

@@ -1,7 +1,10 @@
 package br.com.comercio.presentation.ui.features.recurring
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,10 +15,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +39,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import br.com.comercio.data.model.RecurringFrequency
 import br.com.comercio.data.model.TransactionType
+import br.com.comercio.presentation.theme.comercioColors
 import br.com.comercio.presentation.ui.features.add.components.CategoryDropdown
 import br.com.comercio.presentation.ui.features.add.components.FormTextField
 import br.com.comercio.presentation.ui.features.add.components.ServicePresetChips
@@ -72,6 +80,7 @@ fun RecurringFormScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .imePadding()
     ) {
         Column(
@@ -84,87 +93,93 @@ fun RecurringFormScreen(
         ) {
             Spacer(modifier = Modifier.height(24.dp))
 
-            TransactionTypeSelector(
-                selected = formState.type,
-                onSelect = onTypeChanged,
-                enabled = !saving
-            )
-
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("Sugestões rápidas", style = MaterialTheme.typography.labelLarge)
-                Text(
-                    "Escolha uma sugestão ou use Personalizado.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                ServicePresetChips(
-                    presets = if (formState.type == TransactionType.INCOME) {
-                        ServicePresets.income
-                    } else {
-                        ServicePresets.expenses
-                    },
-                    onPresetSelected = { preset ->
-                        onPresetSelected(preset)
-                        scope.launch {
-                            valueBringIntoViewRequester.bringIntoView()
-                            valueFocusRequester.requestFocus()
-                        }
-                    },
-                    onCustomSelected = {
-                        onCustomPresetSelected(formState.type)
-                        scope.launch {
-                            nameBringIntoViewRequester.bringIntoView()
-                            nameFocusRequester.requestFocus()
-                        }
-                    },
+            FormSection {
+                TransactionTypeSelector(
+                    selected = formState.type,
+                    onSelect = onTypeChanged,
                     enabled = !saving
+                )
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Sugestões rápidas", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        "Escolha uma sugestão ou use Personalizado.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    ServicePresetChips(
+                        presets = if (formState.type == TransactionType.INCOME) {
+                            ServicePresets.income
+                        } else {
+                            ServicePresets.expenses
+                        },
+                        onPresetSelected = { preset ->
+                            onPresetSelected(preset)
+                            scope.launch {
+                                valueBringIntoViewRequester.bringIntoView()
+                                valueFocusRequester.requestFocus()
+                            }
+                        },
+                        onCustomSelected = {
+                            onCustomPresetSelected(formState.type)
+                            scope.launch {
+                                nameBringIntoViewRequester.bringIntoView()
+                                nameFocusRequester.requestFocus()
+                            }
+                        },
+                        enabled = !saving
+                    )
+                }
+            }
+
+            FormSection(title = "Detalhes") {
+                FormTextField(
+                    value = formState.name,
+                    onValueChange = onNameChanged,
+                    label = "Nome da recorrência",
+                    leadingIcon = Icons.Filled.Business,
+                    modifier = Modifier
+                        .bringIntoViewRequester(nameBringIntoViewRequester)
+                        .focusRequester(nameFocusRequester)
+                )
+
+                FormTextField(
+                    value = formState.amountText,
+                    onValueChange = onAmountChanged,
+                    label = "Valor",
+                    keyboardType = KeyboardType.Decimal,
+                    prefixText = "R$",
+                    modifier = Modifier
+                        .bringIntoViewRequester(valueBringIntoViewRequester)
+                        .focusRequester(valueFocusRequester)
+                )
+
+                CategoryDropdown(
+                    value = formState.category,
+                    onValueChange = onCategoryChanged,
+                    categories = categories,
+                    onAddCategory = onAddCategory
                 )
             }
 
-            FormTextField(
-                value = formState.name,
-                onValueChange = onNameChanged,
-                label = "Nome da recorrência",
-                leadingIcon = Icons.Filled.Business,
-                modifier = Modifier
-                    .bringIntoViewRequester(nameBringIntoViewRequester)
-                    .focusRequester(nameFocusRequester)
-            )
+            FormSection(title = "Repetição") {
+                RecurringFrequencySelector(
+                    selected = formState.frequency,
+                    onSelect = onFrequencyChanged,
+                    enabled = !saving
+                )
 
-            FormTextField(
-                value = formState.amountText,
-                onValueChange = onAmountChanged,
-                label = "Valor",
-                keyboardType = KeyboardType.Decimal,
-                prefixText = "R$",
-                modifier = Modifier
-                    .bringIntoViewRequester(valueBringIntoViewRequester)
-                    .focusRequester(valueFocusRequester)
-            )
-
-            CategoryDropdown(
-                value = formState.category,
-                onValueChange = onCategoryChanged,
-                categories = categories,
-                onAddCategory = onAddCategory
-            )
-
-            RecurringFrequencySelector(
-                selected = formState.frequency,
-                onSelect = onFrequencyChanged,
-                enabled = !saving
-            )
-
-            DueDaySelector(
-                frequency = formState.frequency,
-                dueDay = formState.dueDay,
-                dueMonth = formState.dueMonth,
-                onDueDayChanged = onDueDayChanged,
-                onDueMonthChanged = onDueMonthChanged
-            )
+                DueDaySelector(
+                    frequency = formState.frequency,
+                    dueDay = formState.dueDay,
+                    dueMonth = formState.dueMonth,
+                    onDueDayChanged = onDueDayChanged,
+                    onDueMonthChanged = onDueMonthChanged
+                )
+            }
 
         }
 
@@ -173,6 +188,10 @@ fun RecurringFormScreen(
         Button(
             onClick = onSubmit,
             enabled = !saving,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
@@ -233,5 +252,31 @@ fun RecurringFormScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun FormSection(
+    title: String? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, MaterialTheme.comercioColors.cardBorder),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            title?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+            content()
+        }
     }
 }

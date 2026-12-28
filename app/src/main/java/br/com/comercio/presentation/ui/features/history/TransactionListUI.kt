@@ -3,7 +3,10 @@ package br.com.comercio.presentation.ui.features.history
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
@@ -25,38 +28,39 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.com.comercio.data.model.TransactionType
 import br.com.comercio.domain.model.TransactionListItem
+import br.com.comercio.presentation.theme.LocalPrivacyMode
 import br.com.comercio.presentation.theme.comercioColors
 import br.com.comercio.presentation.ui.common.IconActionButton
 import br.com.comercio.presentation.ui.common.categoryIconFor
 import br.com.comercio.presentation.ui.common.formatCurrency
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private val HistoryCardShape = RoundedCornerShape(16.dp)
@@ -152,11 +156,7 @@ private fun TransactionItemRow(
         ),
         label = "historySwipeHint"
     )
-    val actionBackground = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
-        Color(0xFF242424)
-    } else {
-        Color(0xFFE0E0E0)
-    }
+    val actionBackground = MaterialTheme.colorScheme.surfaceVariant
     LaunchedEffect(actionWidthPx, shouldShowSwipeHint) {
         swipeState.updateAnchors(
             DraggableAnchors {
@@ -195,12 +195,12 @@ private fun TransactionItemRow(
                             onConfirmProjection()
                             scope.launch { swipeState.snapTo(HistoryCardSwipeValue.Closed) }
                         },
-                        tint = Color.White,
-                        containerColor = Color(0xFF616161),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        containerColor = MaterialTheme.colorScheme.surface,
                         visualSize = 36.dp,
                         iconSize = 18.dp,
                         touchTargetSize = 40.dp,
-                        showBorder = false
+                        showBorder = true
                     )
                 } else {
                     IconActionButton(
@@ -210,12 +210,12 @@ private fun TransactionItemRow(
                             onEdit()
                             scope.launch { swipeState.snapTo(HistoryCardSwipeValue.Closed) }
                         },
-                        tint = Color.White,
-                        containerColor = Color(0xFF616161),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        containerColor = MaterialTheme.colorScheme.surface,
                         visualSize = 36.dp,
                         iconSize = 18.dp,
                         touchTargetSize = 40.dp,
-                        showBorder = false
+                        showBorder = true
                     )
                 }
 
@@ -231,7 +231,7 @@ private fun TransactionItemRow(
                         scope.launch { swipeState.snapTo(HistoryCardSwipeValue.Closed) }
                     },
                     tint = Color.White,
-                    containerColor = Color.Red,
+                    containerColor = semanticColors.expense,
                     visualSize = 36.dp,
                     iconSize = 18.dp,
                     touchTargetSize = 40.dp,
@@ -257,29 +257,55 @@ private fun TransactionItemRow(
                     )
                 }
                 .anchoredDraggable(swipeState, orientation = Orientation.Horizontal),
-            color = MaterialTheme.colorScheme.surfaceVariant,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, semanticColors.cardBorder),
             shape = HistoryCardShape
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clickable(
+                        enabled = !isProjected ||
+                            swipeState.currentValue == HistoryCardSwipeValue.ActionsRevealed
+                    ) {
+                        if (swipeState.currentValue == HistoryCardSwipeValue.ActionsRevealed) {
+                            scope.launch { swipeState.snapTo(HistoryCardSwipeValue.Closed) }
+                        } else if (!isProjected) {
+                            onEdit()
+                        }
+                    }
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Surface(
-                    color = accent.copy(alpha = 0.12f),
-                    contentColor = accent,
-                    shape = CircleShape,
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = accent
-                        )
+                Box(modifier = Modifier.size(44.dp)) {
+                    Surface(
+                        color = accent.copy(alpha = 0.14f),
+                        contentColor = accent,
+                        shape = CircleShape,
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(11.dp)
+                            .clip(CircleShape)
+                            .background(accent)
+                            .border(
+                                width = 1.5.dp,
+                                color = MaterialTheme.colorScheme.surface,
+                                shape = CircleShape
+                            )
+                    )
                 }
 
                 Column(
@@ -304,19 +330,37 @@ private fun TransactionItemRow(
 
                 Column(
                     horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "${if (isIncome) "+" else "−"} ${formatCurrency(transaction.amount)}",
+                        text = "${if (isIncome) "+" else "−"} ${formatCurrency(transaction.amount, LocalPrivacyMode.current)}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = valueColor,
                         maxLines = 1
                     )
-                    if (isProjected) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (isProjected) {
+                            Surface(
+                                shape = CircleShape,
+                                color = semanticColors.accentIndigo.copy(alpha = 0.14f)
+                            ) {
+                                Text(
+                                    text = "Previsto",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = semanticColors.accentIndigo,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                         Text(
-                            text = "Previsto",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = formatTime(transaction.timestamp),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -325,6 +369,9 @@ private fun TransactionItemRow(
         }
     }
 }
+
+private fun formatTime(timestamp: Long): String =
+    SimpleDateFormat("HH:mm", Locale.forLanguageTag("pt-BR")).format(Date(timestamp))
 
 internal fun friendlyDate(timestamp: Long): String {
     val date = java.util.Calendar.getInstance().apply { timeInMillis = timestamp }

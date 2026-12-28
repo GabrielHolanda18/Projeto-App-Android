@@ -31,7 +31,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +58,7 @@ import br.com.comercio.data.model.TransactionType
 import br.com.comercio.domain.recurring.RecurringDescription
 import br.com.comercio.presentation.theme.comercioColors
 import br.com.comercio.presentation.ui.common.IconActionButton
+import br.com.comercio.presentation.theme.LocalPrivacyMode
 import br.com.comercio.presentation.ui.common.formatCurrency
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -100,11 +103,7 @@ fun RecurringItemCard(
         ),
         label = "recurringSwipeHint"
     )
-    val actionBackground = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
-        Color(0xFF242424)
-    } else {
-        Color(0xFFE0E0E0)
-    }
+    val actionBackground = MaterialTheme.colorScheme.surfaceVariant
     LaunchedEffect(actionWidthPx, shouldShowSwipeHint) {
         swipeState.updateAnchors(
             DraggableAnchors {
@@ -125,7 +124,7 @@ fun RecurringItemCard(
         modifier = Modifier
             .fillMaxWidth()
             .wrapContentHeight()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
     ) {
         Box(
             modifier = Modifier
@@ -142,11 +141,12 @@ fun RecurringItemCard(
                         onEdit()
                         scope.launch { swipeState.snapTo(RecurringCardSwipeValue.Closed) }
                     },
-                    tint = Color.White,
-                    containerColor = Color(0xFF616161),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    containerColor = MaterialTheme.colorScheme.surface,
                     visualSize = 36.dp,
                     iconSize = 18.dp,
-                    touchTargetSize = 40.dp
+                    touchTargetSize = 40.dp,
+                    showBorder = true
                 )
                 IconActionButton(
                     imageVector = Icons.Filled.Delete,
@@ -156,28 +156,24 @@ fun RecurringItemCard(
                         scope.launch { swipeState.snapTo(RecurringCardSwipeValue.Closed) }
                     },
                     tint = Color.White,
-                    containerColor = Color.Red,
+                    containerColor = semanticColors.expense,
                     visualSize = 36.dp,
                     iconSize = 18.dp,
-                    touchTargetSize = 40.dp
+                    touchTargetSize = 40.dp,
+                    showBorder = false
                 )
             }
         }
 
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
             border = BorderStroke(
                 width = 1.dp,
-                color = if (item.active) {
-                    if (isIncome) semanticColors.income.copy(alpha = 0.45f)
-                    else semanticColors.expense.copy(alpha = 0.45f)
-                } else {
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                }
+                color = semanticColors.cardBorder
             ),
             colors = CardDefaults.cardColors(
                 containerColor = if (item.active) MaterialTheme.colorScheme.surface
-                else MaterialTheme.colorScheme.surfaceVariant
+                else semanticColors.subtleSurface
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -206,8 +202,8 @@ fun RecurringItemCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .background(iconColor.copy(alpha = 0.12f), CircleShape),
+                        .size(42.dp)
+                        .background(iconColor.copy(alpha = 0.15f), RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(icon, contentDescription = name, tint = iconColor)
@@ -223,6 +219,8 @@ fun RecurringItemCard(
                         text = name,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
+                        color = if (item.active) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
                     Text(
@@ -239,21 +237,33 @@ fun RecurringItemCard(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = "${if (isIncome) "+" else "−"} ${formatCurrency(item.amount)}",
+                        text = "${if (isIncome) "+" else "−"} ${formatCurrency(item.amount, LocalPrivacyMode.current)}",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = valueColor,
                         maxLines = 1
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = if (item.active) "Ativa" else "Pausada",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        val statusColor = if (item.active) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                        val statusContainer = if (item.active) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.14f)
+                        Surface(shape = CircleShape, color = statusContainer) {
+                            Text(
+                                text = if (item.active) "Ativa" else "Pausada",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = statusColor,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
                         Switch(
                             checked = item.active,
                             onCheckedChange = { onToggleActive() },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary
+                            ),
                             modifier = Modifier
                                 .padding(start = 4.dp)
                                 .scale(0.82f)

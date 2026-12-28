@@ -8,7 +8,7 @@ object ThemePreferenceStore {
     private const val KEY_DARK_THEME_ENABLED = "dark_theme_enabled"
 
     fun isDarkThemeEnabled(context: Context): Boolean = preferences(context)
-        .getBoolean(KEY_DARK_THEME_ENABLED, false)
+        .getBoolean(KEY_DARK_THEME_ENABLED, true)
 
     fun setDarkThemeEnabled(context: Context, enabled: Boolean): Boolean = preferences(context)
         .edit()

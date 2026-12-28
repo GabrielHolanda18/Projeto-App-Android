@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -19,8 +20,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.com.comercio.data.local.database.dao.CategoryTotal
+import br.com.comercio.presentation.theme.LocalPrivacyMode
 import br.com.comercio.presentation.theme.comercioColors
 import br.com.comercio.presentation.ui.common.categoryIconFor
 import br.com.comercio.presentation.ui.common.formatCurrency
@@ -31,77 +34,76 @@ fun TopExpensesList(
     modifier: Modifier = Modifier
 ) {
     if (categories.isEmpty()) return
-    val expenseText = MaterialTheme.comercioColors.expenseText
+    val semanticColors = MaterialTheme.comercioColors
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
-        )
+        border = BorderStroke(1.dp, semanticColors.cardBorder)
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
                 text = "Maiores gastos",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
+                color = MaterialTheme.colorScheme.onSurface
             )
-            categories.forEach { (category, color) ->
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)
+            categories.forEachIndexed { index, (category, color) ->
+                if (index > 0) {
+                    HorizontalDivider(
+                        color = semanticColors.cardBorder,
+                        thickness = 1.dp
                     )
-                ) {
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        modifier = Modifier.size(36.dp),
-                        shape = RoundedCornerShape(9.dp),
-                        color = color
+                        modifier = Modifier.size(38.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = color.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, semanticColors.cardBorder)
                     ) {
                         Icon(
                             imageVector = categoryIconFor(category.categoryKey),
                             contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.padding(8.dp)
+                            tint = color,
+                            modifier = Modifier.padding(9.dp)
                         )
                     }
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .padding(start = 12.dp)
+                            .padding(horizontal = 12.dp)
                     ) {
                         Text(
                             text = category.categoryKey,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "Total no período",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Text(
-                        text = formatCurrency(category.total),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = expenseText
+                        text = formatCurrency(category.total, LocalPrivacyMode.current),
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = semanticColors.expenseText,
+                        maxLines = 1
                     )
-                }
                 }
             }
         }

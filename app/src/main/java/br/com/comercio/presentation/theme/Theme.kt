@@ -1,5 +1,6 @@
 package br.com.comercio.presentation.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -8,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 
 data class SemanticColors(
@@ -19,7 +19,11 @@ data class SemanticColors(
     val incomeContainer: Color,
     val onIncomeContainer: Color,
     val expenseContainer: Color,
-    val onExpenseContainer: Color
+    val onExpenseContainer: Color,
+    val cardBorder: Color,
+    val subtleSurface: Color,
+    val headerGradientTop: Color,
+    val accentIndigo: Color
 )
 
 private val lightSemanticColors = SemanticColors(
@@ -30,21 +34,31 @@ private val lightSemanticColors = SemanticColors(
     incomeContainer = IncomeContainer,
     onIncomeContainer = OnIncomeContainer,
     expenseContainer = ExpenseContainer,
-    onExpenseContainer = OnExpenseContainer
+    onExpenseContainer = OnExpenseContainer,
+    cardBorder = NeutralOutline,
+    subtleSurface = NeutralSurfaceVariant,
+    headerGradientTop = LightHeaderGradientTop,
+    accentIndigo = LightAccentIndigo
 )
 
 private val darkSemanticColors = SemanticColors(
-    income = Color(0xFF81C784),
-    expense = Color(0xFFE57373),
-    incomeText = Color(0xFFA2E9A5),
-    expenseText = Color(0xFFFFB4AB),
-    incomeContainer = Color(0xFF1E1E1E),
-    onIncomeContainer = Color.White,
-    expenseContainer = Color(0xFF1E1E1E),
-    onExpenseContainer = Color.White
+    income = DarkIncome,
+    expense = DarkExpense,
+    incomeText = DarkIncomeText,
+    expenseText = DarkExpenseText,
+    incomeContainer = DarkIncomeContainer,
+    onIncomeContainer = DarkOnIncomeContainer,
+    expenseContainer = DarkExpenseContainer,
+    onExpenseContainer = DarkOnExpenseContainer,
+    cardBorder = DarkCardBorder,
+    subtleSurface = DarkSubtleSurface,
+    headerGradientTop = DarkHeaderGradientTop,
+    accentIndigo = DarkAccentIndigo
 )
 
-val LocalSemanticColors = staticCompositionLocalOf { lightSemanticColors }
+val LocalSemanticColors = staticCompositionLocalOf { darkSemanticColors }
+
+val LocalPrivacyMode = staticCompositionLocalOf { false }
 
 val MaterialTheme.comercioColors: SemanticColors
     @Composable get() = LocalSemanticColors.current
@@ -69,6 +83,7 @@ private val LightColors = lightColorScheme(
     surfaceVariant = SurfaceVariant,
     onSurfaceVariant = OnSurfaceVariant,
     outline = Outline,
+    outlineVariant = NeutralOutline,
     error = Error,
     onError = OnError,
     errorContainer = ErrorContainer,
@@ -76,40 +91,46 @@ private val LightColors = lightColorScheme(
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFA2E9A5),
-    onPrimary = Color(0xFF12351E),
-    primaryContainer = Color(0xFF242424),
-    onPrimaryContainer = Color.White,
-    secondary = Color(0xFFB8C9C1),
-    onSecondary = Color(0xFF20312A),
-    secondaryContainer = Color(0xFF242424),
-    onSecondaryContainer = Color.White,
-    tertiary = Color(0xFFE4C59E),
-    onTertiary = Color(0xFF3A2A17),
-    tertiaryContainer = Color(0xFF242424),
-    onTertiaryContainer = Color.White,
-    background = Color(0xFF121212),
-    onBackground = Color.White,
-    surface = Color(0xFF121212),
-    onSurface = Color.White,
-    surfaceVariant = Color(0xFF1E1E1E),
-    onSurfaceVariant = Color(0xFF9E9E9E),
-    outline = Color(0xFF626262),
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF68001D),
-    errorContainer = Color(0xFF362427),
-    onErrorContainer = Color(0xFFFFDAD6)
+    primary = DarkPrimary,
+    onPrimary = DarkOnPrimary,
+    primaryContainer = DarkPrimaryContainer,
+    onPrimaryContainer = DarkOnPrimaryContainer,
+    secondary = DarkSecondary,
+    onSecondary = DarkOnSecondary,
+    secondaryContainer = DarkSecondaryContainer,
+    onSecondaryContainer = DarkOnSecondaryContainer,
+    tertiary = DarkTertiary,
+    onTertiary = DarkOnTertiary,
+    tertiaryContainer = DarkTertiaryContainer,
+    onTertiaryContainer = DarkOnTertiaryContainer,
+    background = DarkBackground,
+    onBackground = DarkOnBackground,
+    surface = DarkSurface,
+    onSurface = DarkOnSurface,
+    surfaceVariant = DarkSurfaceVariant,
+    onSurfaceVariant = DarkOnSurfaceVariant,
+    surfaceContainerLowest = DarkBackground,
+    surfaceContainerLow = DarkSurface,
+    surfaceContainer = DarkSurface,
+    surfaceContainerHigh = DarkSurfaceVariant,
+    surfaceContainerHighest = DarkSurfaceVariant,
+    outline = DarkOutline,
+    outlineVariant = DarkCardBorder,
+    error = DarkError,
+    onError = DarkOnError,
+    errorContainer = DarkErrorContainer,
+    onErrorContainer = DarkOnErrorContainer
 )
 
 private val AppShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
     large = RoundedCornerShape(24.dp)
 )
 
 @Composable
 fun ComercioTheme(
-    darkTheme: Boolean = false,
+    darkTheme: Boolean = true,
     content: @Composable () -> Unit
 ) {
     CompositionLocalProvider(

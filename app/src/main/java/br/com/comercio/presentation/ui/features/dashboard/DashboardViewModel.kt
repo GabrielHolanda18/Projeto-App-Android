@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import br.com.comercio.data.local.database.dao.CategoryTotal
+import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.model.TransactionType
 import br.com.comercio.data.repository.RepositoryProvider
 import br.com.comercio.domain.model.TransactionListItem
@@ -16,6 +17,7 @@ import br.com.comercio.presentation.ui.common.UserErrorMessage
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.Calendar
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -41,39 +43,54 @@ class DashboardViewModel(
     private val _selectedPeriod = MutableStateFlow(currentMonth(referenceMillis))
     val selectedPeriod: StateFlow<MonthPeriod> = _selectedPeriod.asStateFlow()
 
-    val uiState: StateFlow<UiState<DashboardData>> =
-        _selectedPeriod.flatMapLatest { period ->
-            if (period == MonthPeriod.GERAL) {
-                val start = periodBounds(period).first
-                val end = periodBounds(period).second
-                combine(
-                    observeTotalsFor(period, start, end),
-                    repository.observeExpensesByCategory(start, end)
-                ) { totals, categories ->
-                    buildDashboardData(
-                        confirmedIncome = totals.first,
-                        confirmedExpense = totals.second,
-                        categories = categories
-                    )
-                }
-            } else {
-                val (start, end) = periodBounds(period)
-                repository.observeMonthRows(start, end)
-                    .map { rows -> buildDashboardData(rows) }
+    private val recentTransactionsFlow: Flow<List<TransactionEntity>> =
+        repository.observeAll()
+            .map { transactions ->
+                transactions
+                    .sortedByDescending { it.timestamp }
+                    .take(RECENT_TRANSACTIONS_LIMIT)
             }
+            .distinctUntilChanged()
+
+    val uiState: StateFlow<UiState<DashboardData>> =
+        combine(
+            _selectedPeriod.flatMapLatest(::observePeriodData),
+            recentTransactionsFlow
+        ) { dashboardData, recentTransactions ->
+            dashboardData.copy(recentTransactions = recentTransactions)
         }
             .map<DashboardData, UiState<DashboardData>> { UiState.Success(it) }
-            .catch {
+            .catch { error ->
+                if (error is CancellationException) throw error
                 emit(
                     UiState.Error(
-                        UserErrorMessage.from(it, "Não foi possível carregar o início."),
-                        it
+                        UserErrorMessage.from(error, "Não foi possível carregar o início."),
+                        error
                     )
                 )
             }
             .distinctUntilChanged()
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
+
+    private fun observePeriodData(period: MonthPeriod): Flow<DashboardData> =
+        if (period == MonthPeriod.GERAL) {
+            val (start, end) = periodBounds(period)
+            combine(
+                observeTotalsFor(period, start, end),
+                repository.observeExpensesByCategory(start, end)
+            ) { totals, categories ->
+                buildDashboardData(
+                    confirmedIncome = totals.first,
+                    confirmedExpense = totals.second,
+                    categories = categories
+                )
+            }
+        } else {
+            val (start, end) = periodBounds(period)
+            repository.observeMonthRows(start, end)
+                .map { rows -> buildDashboardData(rows) }
+        }
 
     private fun buildDashboardData(rows: List<TransactionListItem>): DashboardData {
         var income = BigDecimal.ZERO
@@ -153,9 +170,12 @@ class DashboardViewModel(
         period.bounds(referenceMillis) ?: (0L to Long.MAX_VALUE)
 
     private fun buildSlices(categories: List<CategoryTotal>): List<DashboardSlice> {
-        val total = categories.fold(BigDecimal.ZERO) { acc, item -> acc + item.total }
+        val sorted = categories
+            .filter { it.total.signum() > 0 }
+            .sortedByDescending { it.total }
+        val total = sorted.fold(BigDecimal.ZERO) { acc, item -> acc + item.total }
         if (total.signum() == 0) return emptyList()
-        return categories.map { category ->
+        return sorted.map { category ->
             DashboardSlice(
                 categoryKey = category.categoryKey,
                 value = category.total,
@@ -171,6 +191,8 @@ class DashboardViewModel(
     }
 
     companion object {
+        internal const val RECENT_TRANSACTIONS_LIMIT = 5
+
         private fun currentMonth(reference: Long): MonthPeriod {
             val ordinal = Calendar.getInstance()
                 .apply { timeInMillis = reference }
