@@ -239,4 +239,49 @@ class AddTransactionViewModelTest {
         assertEquals(expectedStart, version.captured.effectiveAt)
         assertTrue(version.captured.effectiveAt > historicalTx.timestamp)
     }
+
+    @Test
+    fun editingCurrentMonthOfNextMonthRecurrenceUsesTemplateCreatedAt() = runTest(dispatcher) {
+        val repository = mockk<TransactionRepository>()
+        val recurringRepository = mockk<RecurringTransactionRepository>()
+        val nextMonthStart = RecurringEffectivePeriod.monthStart(System.currentTimeMillis(), 1)
+        val template = RecurringTransactionEntity.create(
+            name = "Academia",
+            amount = BigDecimal("120.00"),
+            dueDay = 5,
+            category = "Saude",
+            type = TransactionType.EXPENSE,
+            frequency = RecurringFrequency.MONTHLY
+        ).copy(createdAt = nextMonthStart)
+        val tx = TransactionEntity.create(
+            type = TransactionType.EXPENSE,
+            amount = BigDecimal("120.00"),
+            category = "Saude",
+            timestamp = System.currentTimeMillis(),
+            description = "Academia",
+            recurringTransactionId = template.id,
+            recurringPeriodKey = "initial"
+        )
+        every { repository.observeCategories() } returns flowOf(emptyList())
+        coEvery { repository.getById(tx.id) } returns tx
+        coEvery { recurringRepository.getById(template.id) } returns template
+        coEvery { recurringRepository.getVersionAt(template.id, tx.timestamp) } returns null
+        coEvery { recurringRepository.updateTransactionAndVersion(any(), any()) } just Runs
+
+        val viewModel = AddTransactionViewModel(repository, recurringRepository)
+        viewModel.loadForEdit(tx.id)
+        advanceUntilIdle()
+        viewModel.onAmountChanged("140,00")
+        viewModel.submit()
+        viewModel.chooseRecurringEditScope(RecurringEditScope.THIS_AND_FUTURE)
+        viewModel.chooseRecurringEditStart(RecurringEditStart.CURRENT_MONTH)
+        advanceUntilIdle()
+
+        val version = slot<RecurringTransactionVersionEntity>()
+        coVerify(exactly = 1) {
+            recurringRepository.updateTransactionAndVersion(any(), capture(version))
+        }
+        assertEquals(nextMonthStart, version.captured.effectiveAt)
+        assertEquals(BigDecimal("140.00"), version.captured.amount)
+    }
 }

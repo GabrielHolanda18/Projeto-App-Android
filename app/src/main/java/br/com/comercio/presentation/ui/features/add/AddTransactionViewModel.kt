@@ -238,9 +238,12 @@ class AddTransactionViewModel(
                                         dueDay = form.dueDay,
                                         dueMonth = form.dueMonth
                                         ),
-                                        effectiveAt = RecurringEffectivePeriod.monthStart(
-                                            System.currentTimeMillis(),
-                                            if (editStart == RecurringEditStart.NEXT_MONTH) 1 else 0
+                                        effectiveAt = maxOf(
+                                            RecurringEffectivePeriod.monthStart(
+                                                System.currentTimeMillis(),
+                                                if (editStart == RecurringEditStart.NEXT_MONTH) 1 else 0
+                                            ),
+                                            template.createdAt
                                         )
                                     )
                                 )

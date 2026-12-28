@@ -205,9 +205,12 @@ class RecurringFormViewModel(
                     dueDay = state.dueDay,
                     dueMonth = state.dueMonth
                 )
-                val effectiveAt = RecurringEffectivePeriod.monthStart(
-                    System.currentTimeMillis(),
-                    if (start == RecurringEditStart.NEXT_MONTH) 1 else 0
+                val effectiveAt = maxOf(
+                    RecurringEffectivePeriod.monthStart(
+                        System.currentTimeMillis(),
+                        if (start == RecurringEditStart.NEXT_MONTH) 1 else 0
+                    ),
+                    template.createdAt
                 )
                 repository.updateVersion(
                     RecurringTransactionVersionEntity.from(edited, effectiveAt)
