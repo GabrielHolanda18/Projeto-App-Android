@@ -108,6 +108,7 @@ dependencies {
 
     implementation(libs.net.zetetic.sqlcipher.android)
 
+    implementation(platform(libs.kotlinx.serialization.bom))
     implementation(libs.androidx.work.runtime.ktx)
 
     testImplementation(libs.junit)
@@ -115,6 +116,7 @@ dependencies {
     testImplementation(libs.mockk)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.espresso.core)
+    androidTestImplementation(platform(libs.kotlinx.serialization.bom))
     androidTestImplementation(libs.androidx.room.testing)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

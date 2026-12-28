@@ -275,7 +275,6 @@ abstract class AppDatabase : RoomDatabase() {
                     "DROP INDEX IF EXISTS " +
                         "`index_recurring_transaction_versions_recurringId_effectiveAt`"
                 )
-                db.execSQL("ANALYZE")
             }
         }
 
