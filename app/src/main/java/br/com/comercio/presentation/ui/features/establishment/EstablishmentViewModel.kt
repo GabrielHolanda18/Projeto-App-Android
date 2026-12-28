@@ -79,6 +79,10 @@ class EstablishmentViewModel(
             }
     }
 
+    fun onProtectionChangeError(message: String) {
+        _uiState.update { it.copy(error = message) }
+    }
+
     fun onSavedHandled() {
         _uiState.update { it.copy(saved = false) }
     }
