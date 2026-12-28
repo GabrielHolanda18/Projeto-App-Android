@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import br.com.comercio.presentation.theme.LocalPrivacyMode
 import br.com.comercio.presentation.theme.comercioColors
 import br.com.comercio.presentation.ui.common.formatCurrency
 import java.math.BigDecimal
@@ -181,6 +182,7 @@ private fun CompactSummaryCard(
 ) {
     val confirmedProgress = confirmedProgress(confirmed, total)
     val cardBorder = MaterialTheme.comercioColors.cardBorder
+    val privacyMode = LocalPrivacyMode.current
 
     Card(
         onClick = onClick,
@@ -218,7 +220,7 @@ private fun CompactSummaryCard(
                 )
             }
             Text(
-                text = formatCurrency(total),
+                text = formatCurrency(total, privacyMode),
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum"
@@ -258,6 +260,7 @@ private fun AmountStatusLine(
     amount: BigDecimal,
     dotColor: Color
 ) {
+    val privacyMode = LocalPrivacyMode.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
@@ -265,7 +268,7 @@ private fun AmountStatusLine(
                 .background(color = dotColor, shape = CircleShape)
         )
         Text(
-            text = "$label: ${formatCurrency(amount)}",
+            text = "$label: ${formatCurrency(amount, privacyMode)}",
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFeatureSettings = "tnum"
             ),

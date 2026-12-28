@@ -92,8 +92,12 @@ fun EstablishmentRoute(
                         "Não foi possível confirmar sua identidade para desativar a proteção."
                     )
                 } else {
-                    authenticateToDisableProtection(
+                    authenticateWithDevicePrompt(
                         activity = activity,
+                        title = "Desativar proteção",
+                        subtitle = "Confirme sua identidade para desativar a proteção do aplicativo",
+                        unavailableMessage = "Configure ou confirme uma biometria/bloqueio de tela para desativar a proteção.",
+                        failureMessage = "Confirmação necessária para desativar a proteção.",
                         onAuthenticated = { viewModel.onProtectionChanged(false) },
                         onFailure = viewModel::onProtectionChangeError
                     )
@@ -103,25 +107,51 @@ fun EstablishmentRoute(
         isExportingCsv = isExportingCsv,
         onExportCsv = {
             if (!isExportingCsv) {
-                isExportingCsv = true
-                scope.launch {
-                    val failure = try {
-                        if (loadTransactions(transactionRepository).isEmpty()) {
-                            EMPTY_EXPORT_MESSAGE
-                        } else {
-                            csvLauncher.launch(csvFileName())
-                            null
+                val startExport: () -> Unit = {
+                    isExportingCsv = true
+                    scope.launch {
+                        val failure = try {
+                            if (loadTransactions(transactionRepository).isEmpty()) {
+                                EMPTY_EXPORT_MESSAGE
+                            } else {
+                                csvLauncher.launch(csvFileName())
+                                null
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: ActivityNotFoundException) {
+                            "Nenhum aplicativo disponível para salvar o arquivo."
+                        } catch (e: Exception) {
+                            UserErrorMessage.from(e, EXPORT_FAILURE_MESSAGE)
                         }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: ActivityNotFoundException) {
-                        "Nenhum aplicativo disponível para salvar o arquivo."
-                    } catch (e: Exception) {
-                        UserErrorMessage.from(e, EXPORT_FAILURE_MESSAGE)
+                        if (failure != null) {
+                            isExportingCsv = false
+                            snackbarHostState.showSnackbar(failure)
+                        }
                     }
-                    if (failure != null) {
-                        isExportingCsv = false
-                        snackbarHostState.showSnackbar(failure)
+                }
+                if (!uiState.protectionEnabled) {
+                    startExport()
+                } else {
+                    val activity = context as? FragmentActivity
+                    if (activity == null) {
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                "Não foi possível confirmar sua identidade para exportar os lançamentos."
+                            )
+                        }
+                    } else {
+                        authenticateWithDevicePrompt(
+                            activity = activity,
+                            title = "Exportar lançamentos",
+                            subtitle = "Confirme sua identidade para exportar os lançamentos em CSV",
+                            unavailableMessage = "Configure ou confirme uma biometria/bloqueio de tela para exportar os lançamentos.",
+                            failureMessage = "Confirmação necessária para exportar os lançamentos.",
+                            onAuthenticated = startExport,
+                            onFailure = { message ->
+                                scope.launch { snackbarHostState.showSnackbar(message) }
+                            }
+                        )
                     }
                 }
             }
@@ -140,7 +170,7 @@ private suspend fun exportTransactionsCsv(
     val count = withContext(Dispatchers.IO) {
         val transactions = repository.observeAll().first()
         if (transactions.isNotEmpty()) {
-            val stream = contentResolver.openOutputStream(uri)
+            val stream = contentResolver.openOutputStream(uri, "wt")
                 ?: throw IOException("Arquivo de destino indisponível.")
             stream.bufferedWriter(Charsets.UTF_8).use { writer ->
                 CsvFormatter.write(transactions, writer)
@@ -162,8 +192,12 @@ private suspend fun exportTransactionsCsv(
 private fun csvFileName(): String =
     "lancamentos_${SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.US).format(Date())}.csv"
 
-private fun authenticateToDisableProtection(
+private fun authenticateWithDevicePrompt(
     activity: FragmentActivity,
+    title: String,
+    subtitle: String,
+    unavailableMessage: String,
+    failureMessage: String,
     onAuthenticated: () -> Unit,
     onFailure: (String) -> Unit
 ) {
@@ -171,7 +205,7 @@ private fun authenticateToDisableProtection(
         BiometricManager.Authenticators.DEVICE_CREDENTIAL
     val manager = BiometricManager.from(activity)
     if (manager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
-        onFailure("Configure ou confirme uma biometria/bloqueio de tela para desativar a proteção.")
+        onFailure(unavailableMessage)
         return
     }
 
@@ -187,15 +221,15 @@ private fun authenticateToDisableProtection(
                     errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON ||
                     errorCode == BiometricPrompt.ERROR_CANCELED
                 if (!userCancelled) {
-                    onFailure("Confirmação necessária para desativar a proteção.")
+                    onFailure(failureMessage)
                 }
             }
         }
     )
     prompt.authenticate(
         BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Desativar proteção")
-            .setSubtitle("Confirme sua identidade para desativar a proteção do aplicativo")
+            .setTitle(title)
+            .setSubtitle(subtitle)
             .setAllowedAuthenticators(authenticators)
             .build()
     )

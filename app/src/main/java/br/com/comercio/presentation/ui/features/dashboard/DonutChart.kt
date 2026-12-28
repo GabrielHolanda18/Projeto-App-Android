@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import br.com.comercio.presentation.theme.LocalPrivacyMode
 import br.com.comercio.presentation.theme.comercioColors
 import br.com.comercio.presentation.ui.common.formatCurrency
 import java.math.BigDecimal
@@ -186,8 +187,9 @@ fun DonutChart(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
+                    val privacyMode = LocalPrivacyMode.current
                     Text(
-                        text = formatCurrency(centerAmount),
+                        text = formatCurrency(centerAmount, privacyMode),
                         style = MaterialTheme.typography.headlineMedium.copy(
                             fontSize = 28.sp,
                             lineHeight = 34.sp,
@@ -230,7 +232,7 @@ fun DonutChart(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = formatCurrency(projectedNet),
+                    text = formatCurrency(projectedNet, LocalPrivacyMode.current),
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontWeight = FontWeight.SemiBold,
                         fontFeatureSettings = "tnum"
@@ -296,7 +298,7 @@ private fun LegendEntry(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = formatCurrency(item.value),
+                text = formatCurrency(item.value, LocalPrivacyMode.current),
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontWeight = FontWeight.SemiBold,
                     fontFeatureSettings = "tnum"

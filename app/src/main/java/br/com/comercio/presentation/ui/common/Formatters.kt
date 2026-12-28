@@ -12,6 +12,11 @@ private val currencyFormat: NumberFormat =
 private val dateTimeFormat: SimpleDateFormat =
     SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
 
+const val MASKED_CURRENCY_TEXT = "R$ ••••"
+
 fun formatCurrency(value: BigDecimal): String = currencyFormat.format(value)
+
+fun formatCurrency(value: BigDecimal, privacyMode: Boolean): String =
+    if (privacyMode) MASKED_CURRENCY_TEXT else formatCurrency(value)
 
 fun formatDateTime(epochMillis: Long): String = dateTimeFormat.format(Date(epochMillis))

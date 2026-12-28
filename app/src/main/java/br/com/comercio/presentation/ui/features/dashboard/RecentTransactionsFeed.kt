@@ -30,6 +30,7 @@ import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.model.TransactionType
 import br.com.comercio.presentation.theme.comercioColors
 import br.com.comercio.presentation.ui.common.categoryIconFor
+import br.com.comercio.presentation.theme.LocalPrivacyMode
 import br.com.comercio.presentation.ui.common.formatCurrency
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -200,7 +201,7 @@ private fun RecentTransactionRow(
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
-                text = "$signPrefix${formatCurrency(transaction.amount)}",
+                text = "$signPrefix${formatCurrency(transaction.amount, LocalPrivacyMode.current)}",
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontWeight = FontWeight.SemiBold,
                     fontFeatureSettings = "tnum"

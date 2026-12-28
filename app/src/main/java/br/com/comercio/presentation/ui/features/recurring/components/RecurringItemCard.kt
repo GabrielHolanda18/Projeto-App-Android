@@ -58,6 +58,7 @@ import br.com.comercio.data.model.TransactionType
 import br.com.comercio.domain.recurring.RecurringDescription
 import br.com.comercio.presentation.theme.comercioColors
 import br.com.comercio.presentation.ui.common.IconActionButton
+import br.com.comercio.presentation.theme.LocalPrivacyMode
 import br.com.comercio.presentation.ui.common.formatCurrency
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -236,7 +237,7 @@ fun RecurringItemCard(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = "${if (isIncome) "+" else "−"} ${formatCurrency(item.amount)}",
+                        text = "${if (isIncome) "+" else "−"} ${formatCurrency(item.amount, LocalPrivacyMode.current)}",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = valueColor,

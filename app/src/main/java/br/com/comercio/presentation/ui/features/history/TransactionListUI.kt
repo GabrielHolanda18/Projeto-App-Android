@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.com.comercio.data.model.TransactionType
 import br.com.comercio.domain.model.TransactionListItem
+import br.com.comercio.presentation.theme.LocalPrivacyMode
 import br.com.comercio.presentation.theme.comercioColors
 import br.com.comercio.presentation.ui.common.IconActionButton
 import br.com.comercio.presentation.ui.common.categoryIconFor
@@ -332,7 +333,7 @@ private fun TransactionItemRow(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "${if (isIncome) "+" else "−"} ${formatCurrency(transaction.amount)}",
+                        text = "${if (isIncome) "+" else "−"} ${formatCurrency(transaction.amount, LocalPrivacyMode.current)}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = valueColor,

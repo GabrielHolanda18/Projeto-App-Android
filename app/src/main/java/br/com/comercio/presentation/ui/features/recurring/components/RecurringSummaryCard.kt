@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import br.com.comercio.presentation.theme.LocalPrivacyMode
 import br.com.comercio.presentation.theme.comercioColors
 import br.com.comercio.presentation.ui.common.formatCurrency
 import br.com.comercio.presentation.ui.features.recurring.RecurringNextDue
@@ -66,16 +67,17 @@ fun RecurringSummaryCard(
                 style = MaterialTheme.typography.labelLarge,
                 color = colorScheme.onSurfaceVariant
             )
+            val privacyMode = LocalPrivacyMode.current
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SummaryAmount(
                     label = "Saídas",
-                    value = "− ${formatCurrency(summary.monthlyExpense)}",
+                    value = "− ${formatCurrency(summary.monthlyExpense, privacyMode)}",
                     color = semanticColors.expenseText,
                     modifier = Modifier.weight(1f)
                 )
                 SummaryAmount(
                     label = "Entradas",
-                    value = "+ ${formatCurrency(summary.monthlyIncome)}",
+                    value = "+ ${formatCurrency(summary.monthlyIncome, privacyMode)}",
                     color = semanticColors.incomeText,
                     modifier = Modifier.weight(1f)
                 )

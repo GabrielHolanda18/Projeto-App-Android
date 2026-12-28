@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.com.comercio.data.local.database.dao.CategoryTotal
+import br.com.comercio.presentation.theme.LocalPrivacyMode
 import br.com.comercio.presentation.theme.comercioColors
 import br.com.comercio.presentation.ui.common.categoryIconFor
 import br.com.comercio.presentation.ui.common.formatCurrency
@@ -95,7 +96,7 @@ fun TopExpensesList(
                         )
                     }
                     Text(
-                        text = formatCurrency(category.total),
+                        text = formatCurrency(category.total, LocalPrivacyMode.current),
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = FontWeight.SemiBold,
                             fontFeatureSettings = "tnum"
