@@ -10,6 +10,7 @@ captures/
 *.apk
 *.aab
 *.ap_
+app/release/
 
 # Kotlin
 .kotlin/
@@ -27,3 +28,4 @@ Thumbs.db
 *.jks
 *.keystore
 *.p12
+keystore.properties
