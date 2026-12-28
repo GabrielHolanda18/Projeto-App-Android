@@ -57,8 +57,11 @@ class RecurringFormViewModelTest {
         viewModel.chooseInitialOccurrence(false)
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { repository.insert(any()) }
+        val template = slot<RecurringTransactionEntity>()
+        coVerify(exactly = 1) { repository.insert(capture(template)) }
         coVerify(exactly = 0) { repository.insertTransactionAndTemplate(any(), any()) }
+        val expectedNextMonth = RecurringEffectivePeriod.monthStart(System.currentTimeMillis(), 1)
+        assertEquals(expectedNextMonth, template.captured.createdAt)
         assertTrue(viewModel.uiState.value is RecurringUiState.Saved)
     }
 
@@ -181,5 +184,68 @@ class RecurringFormViewModelTest {
         viewModel.onNameChanged("Plano de celular")
         viewModel.onAmountChanged("39,90")
         viewModel.onCategoryChanged("Telefone")
+    }
+
+    @Test
+    fun editingCurrentMonthInCreationMonthClampsEffectiveAtToCreatedAt() = runTest(dispatcher) {
+        val repository = mockk<RecurringTransactionRepository>()
+        val transactionRepository = mockk<TransactionRepository>()
+        every { transactionRepository.observeCategories() } returns flowOf(emptyList())
+        val template = RecurringTransactionEntity.create(
+            name = "Streaming",
+            amount = java.math.BigDecimal("50.00"),
+            dueDay = 15,
+            category = "Assinaturas",
+            type = TransactionType.EXPENSE,
+            frequency = RecurringFrequency.MONTHLY
+        )
+        coEvery { repository.getById(template.id) } returns template
+        coEvery { repository.getVersionAt(any(), any()) } returns null
+        coEvery { repository.updateVersion(any()) } just Runs
+        val viewModel = RecurringFormViewModel(repository, transactionRepository)
+
+        viewModel.loadForEdit(template.id)
+        advanceUntilIdle()
+        viewModel.onAmountChanged("65,00")
+        viewModel.submit()
+        viewModel.chooseEditStart(RecurringEditStart.CURRENT_MONTH)
+        advanceUntilIdle()
+
+        val version = slot<RecurringTransactionVersionEntity>()
+        coVerify(exactly = 1) { repository.updateVersion(capture(version)) }
+        assertEquals(template.createdAt, version.captured.effectiveAt)
+        assertEquals(java.math.BigDecimal("65.00"), version.captured.amount)
+    }
+
+    @Test
+    fun editingCurrentMonthOfNextMonthRecurrenceKeepsNextMonthEffectiveAt() = runTest(dispatcher) {
+        val repository = mockk<RecurringTransactionRepository>()
+        val transactionRepository = mockk<TransactionRepository>()
+        every { transactionRepository.observeCategories() } returns flowOf(emptyList())
+        val nextMonthStart = RecurringEffectivePeriod.monthStart(System.currentTimeMillis(), 1)
+        val template = RecurringTransactionEntity.create(
+            name = "Academia",
+            amount = java.math.BigDecimal("120.00"),
+            dueDay = 5,
+            category = "Saude",
+            type = TransactionType.EXPENSE,
+            frequency = RecurringFrequency.MONTHLY
+        ).copy(createdAt = nextMonthStart)
+        coEvery { repository.getById(template.id) } returns template
+        coEvery { repository.getVersionAt(any(), any()) } returns null
+        coEvery { repository.updateVersion(any()) } just Runs
+        val viewModel = RecurringFormViewModel(repository, transactionRepository)
+
+        viewModel.loadForEdit(template.id)
+        advanceUntilIdle()
+        viewModel.onAmountChanged("135,00")
+        viewModel.submit()
+        viewModel.chooseEditStart(RecurringEditStart.CURRENT_MONTH)
+        advanceUntilIdle()
+
+        val version = slot<RecurringTransactionVersionEntity>()
+        coVerify(exactly = 1) { repository.updateVersion(capture(version)) }
+        assertEquals(nextMonthStart, version.captured.effectiveAt)
+        assertEquals(java.math.BigDecimal("135.00"), version.captured.amount)
     }
 }

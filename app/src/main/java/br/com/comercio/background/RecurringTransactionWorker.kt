@@ -25,11 +25,12 @@ class RecurringTransactionWorker(
 
             val dueSubscriptions = recurringRepo.getActiveDue(dayOfMonth, dayOfWeek)
 
+            val now = today.timeInMillis
             dueSubscriptions.forEach { recurring ->
                 val periodKey = RecurringDueDate.periodKeyFor(recurring.frequency, today)
                 if (recurring.lastProcessedPeriodKey == periodKey) return@forEach
                 if (!RecurringDueDate.isDueToday(recurring, today)) return@forEach
-                recurringRepo.processDue(recurring.id, periodKey, System.currentTimeMillis())
+                recurringRepo.processDue(recurring.id, periodKey, now)
             }
 
             Result.success()

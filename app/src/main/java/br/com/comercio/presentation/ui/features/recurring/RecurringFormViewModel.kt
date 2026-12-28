@@ -161,7 +161,11 @@ class RecurringFormViewModel(
                     )
                     repository.insertTransactionAndTemplate(linkedTransaction, linkedTemplate)
                 } else {
-                    repository.insert(template)
+                    val nextMonthStart = RecurringEffectivePeriod.monthStart(
+                        System.currentTimeMillis(),
+                        monthOffset = 1
+                    )
+                    repository.insert(template.copy(createdAt = nextMonthStart))
                 }
                 _uiState.value = RecurringUiState.Saved
             } catch (e: CancellationException) {
@@ -201,9 +205,12 @@ class RecurringFormViewModel(
                     dueDay = state.dueDay,
                     dueMonth = state.dueMonth
                 )
-                val effectiveAt = RecurringEffectivePeriod.monthStart(
-                    System.currentTimeMillis(),
-                    if (start == RecurringEditStart.NEXT_MONTH) 1 else 0
+                val effectiveAt = maxOf(
+                    RecurringEffectivePeriod.monthStart(
+                        System.currentTimeMillis(),
+                        if (start == RecurringEditStart.NEXT_MONTH) 1 else 0
+                    ),
+                    template.createdAt
                 )
                 repository.updateVersion(
                     RecurringTransactionVersionEntity.from(edited, effectiveAt)

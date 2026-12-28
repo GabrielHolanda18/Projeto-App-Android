@@ -26,29 +26,36 @@ class CsvExportService(
         }
 
         if (transactions.isEmpty()) {
+            cleanupOldExports()
             return@withContext CsvExportResult.Error(CsvExportError.EMPTY_SOURCE)
         }
 
         val file = File(directory, "comercio_${UUID.randomUUID()}.csv")
+        var succeededFile: File? = null
 
         try {
             file.bufferedWriter(Charsets.UTF_8).use { writer ->
                 formatter.write(transactions, writer)
             }
-            directory.listFiles { candidate ->
-                candidate != file && candidate.name.startsWith("comercio_") && candidate.extension == "csv"
-            }?.forEach(File::delete)
+            succeededFile = file
             CsvExportResult.Success(file)
         } catch (e: FileNotFoundException) {
-            file.delete()
             CsvExportResult.Error(CsvExportError.PERMISSION_DENIED, e)
         } catch (e: SecurityException) {
-            file.delete()
             CsvExportResult.Error(CsvExportError.PERMISSION_DENIED, e)
         } catch (e: IOException) {
-            file.delete()
             CsvExportResult.Error(categorize(e), e)
+        } finally {
+            cleanupOldExports(exclude = succeededFile)
         }
+    }
+
+    private fun cleanupOldExports(exclude: File? = null) {
+        directory.listFiles { candidate ->
+            candidate != exclude &&
+                candidate.name.startsWith("comercio_") &&
+                candidate.extension == "csv"
+        }?.forEach(File::delete)
     }
 
     private fun categorize(e: IOException): CsvExportError =

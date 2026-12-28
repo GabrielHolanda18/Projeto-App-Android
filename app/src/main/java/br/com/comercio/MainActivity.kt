@@ -125,6 +125,7 @@ class MainActivity : FragmentActivity() {
         if (stateInitialized && !needsInitialSetup && protectionEnabled &&
             SystemClock.elapsedRealtime() - lastAuthenticatedAt >= AUTHENTICATION_TIMEOUT_MILLIS
         ) {
+            isAuthenticated = false
             authenticate()
         }
     }
