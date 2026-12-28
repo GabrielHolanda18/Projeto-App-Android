@@ -1,5 +1,7 @@
 package br.com.comercio.presentation.ui.features.add
 
+import android.graphics.Bitmap
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -10,8 +12,12 @@ import br.com.comercio.data.model.RecurringTransactionEntity
 import br.com.comercio.data.model.RecurringTransactionVersionEntity
 import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.model.TransactionType
+import br.com.comercio.data.ocr.ReceiptOcrScanner
+import br.com.comercio.data.ocr.ReceiptTextScanner
 import br.com.comercio.data.repository.RepositoryProvider
 import br.com.comercio.background.RecurringDueDate
+import br.com.comercio.domain.ocr.ParsedReceipt
+import br.com.comercio.domain.ocr.ReceiptParser
 import br.com.comercio.domain.recurring.RecurringDescription
 import br.com.comercio.domain.recurring.RecurringPeriodKey
 import br.com.comercio.domain.recurring.RecurringEffectivePeriod
@@ -32,7 +38,8 @@ import kotlinx.coroutines.sync.withLock
 
 class AddTransactionViewModel(
     private val repository: TransactionRepository,
-    private val recurringRepository: RecurringTransactionRepository
+    private val recurringRepository: RecurringTransactionRepository,
+    private val ocrScanner: ReceiptTextScanner? = null
 ) : ViewModel() {
 
     private val _formState = MutableStateFlow(AddTransactionFormState())
@@ -40,6 +47,9 @@ class AddTransactionViewModel(
     private val _uiState: MutableStateFlow<AddTransactionUiState> =
         MutableStateFlow(AddTransactionUiState.Idle)
     val uiState: StateFlow<AddTransactionUiState> = _uiState.asStateFlow()
+    private val _ocrState: MutableStateFlow<ReceiptOcrState> =
+        MutableStateFlow(ReceiptOcrState.Idle)
+    val ocrState: StateFlow<ReceiptOcrState> = _ocrState.asStateFlow()
     private val categorySuggestions = CategorySuggestions(repository)
     val categories: StateFlow<List<String>> = categorySuggestions.categories
     private val writeMutex = Mutex()
@@ -110,6 +120,110 @@ class AddTransactionViewModel(
                 isRecurring = true
             )
         }
+    }
+
+    fun scanReceipt(bitmap: Bitmap) {
+        scanReceiptInternal { scanner -> scanner.recognizeText(bitmap) }
+    }
+
+    fun scanReceipt(uri: Uri) {
+        scanReceiptInternal { scanner -> scanner.recognizeText(uri) }
+    }
+
+    fun onOcrLaunchError(message: String) {
+        _ocrState.value = ReceiptOcrState.Error(message)
+    }
+
+    fun clearOcrState() {
+        _ocrState.value = ReceiptOcrState.Idle
+    }
+
+    fun clearReceiptDate() {
+        _formState.update { it.copy(receiptDateMillis = null) }
+    }
+
+    fun clearSaveError() {
+        if (_uiState.value is AddTransactionUiState.SaveError) {
+            _uiState.value = AddTransactionUiState.Idle
+        }
+    }
+
+    private fun scanReceiptInternal(recognize: suspend (ReceiptTextScanner) -> String) {
+        if (_ocrState.value is ReceiptOcrState.Scanning || _uiState.value is AddTransactionUiState.Saving) {
+            return
+        }
+        val scanner = ocrScanner
+        if (scanner == null) {
+            _ocrState.value = ReceiptOcrState.Error("Leitor de comprovantes indisponível.")
+            return
+        }
+
+        _ocrState.value = ReceiptOcrState.Scanning
+        viewModelScope.launch {
+            try {
+                val rawText = recognize(scanner)
+                val parsed = ReceiptParser.parse(rawText)
+                if (!parsed.hasAnyData) {
+                    _ocrState.value = ReceiptOcrState.Error(
+                        "Não foi possível identificar os dados do comprovante. Tente uma imagem mais nítida."
+                    )
+                    return@launch
+                }
+
+                applyParsedReceipt(parsed)
+                _ocrState.value = ReceiptOcrState.Success(buildOcrSuccessMessage(parsed))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (cause: Exception) {
+                _ocrState.value = ReceiptOcrState.Error(
+                    UserErrorMessage.from(
+                        cause,
+                        "Não foi possível ler o comprovante. Tente novamente."
+                    )
+                )
+            }
+        }
+    }
+
+    private fun applyParsedReceipt(parsed: ParsedReceipt) {
+        val resolvedCategory = parsed.suggestedCategory?.let { suggested ->
+            categories.value.firstOrNull { it.equals(suggested, ignoreCase = true) }
+                ?: categorySuggestions.add(suggested)
+                ?: suggested
+        }
+
+        val formattedAmount = parsed.amount
+            ?.toPlainString()
+            ?.replace('.', ',')
+            ?.take(24)
+
+        _formState.update { current ->
+            current.copy(
+                amountText = formattedAmount ?: current.amountText,
+                descriptionText = parsed.description?.take(500) ?: current.descriptionText,
+                categoryText = resolvedCategory?.take(60) ?: current.categoryText,
+                receiptDateMillis = parsed.dateMillis ?: current.receiptDateMillis
+            )
+        }
+
+        if (_uiState.value is AddTransactionUiState.ValidationError) {
+            _uiState.value = AddTransactionUiState.Idle
+        }
+    }
+
+    private fun buildOcrSuccessMessage(parsed: ParsedReceipt): String {
+        val fields = buildList {
+            if (parsed.amount != null) add("valor")
+            if (!parsed.description.isNullOrBlank()) add("descrição")
+            if (!parsed.suggestedCategory.isNullOrBlank()) add("categoria")
+            if (parsed.dateMillis != null) add("data")
+        }
+        if (fields.isEmpty()) return "Comprovante lido."
+        val summary = when (fields.size) {
+            1 -> fields.first()
+            else -> fields.dropLast(1).joinToString(", ") + " e " + fields.last()
+        }
+        return "Comprovante lido ($summary). Revise antes de confirmar."
     }
 
     fun loadForEdit(id: String) {
@@ -212,6 +326,7 @@ class AddTransactionViewModel(
                             type = validated.type,
                             amount = validated.amount,
                             category = validated.category,
+                            timestamp = form.receiptDateMillis ?: existing.timestamp,
                             description = description
                         )
 
@@ -286,6 +401,7 @@ class AddTransactionViewModel(
                                 type = validated.type,
                                 amount = validated.amount,
                                 category = validated.category,
+                                timestamp = form.receiptDateMillis ?: System.currentTimeMillis(),
                                 description = RecurringDescription.withoutAutomaticSuffix(
                                     validated.description
                                 )
@@ -298,6 +414,7 @@ class AddTransactionViewModel(
                                     type = validated.type,
                                     amount = validated.amount,
                                     category = validated.category,
+                                    timestamp = form.receiptDateMillis ?: System.currentTimeMillis(),
                                     description = validated.description
                                 )
                             )
@@ -321,7 +438,13 @@ class AddTransactionViewModel(
 
     fun reset() {
         _uiState.value = AddTransactionUiState.Idle
+        _ocrState.value = ReceiptOcrState.Idle
         _formState.value = AddTransactionFormState()
+    }
+
+    override fun onCleared() {
+        ocrScanner?.close()
+        super.onCleared()
     }
 
     private fun linkInitialOccurrence(
@@ -351,7 +474,8 @@ class AddTransactionViewModel(
                 }
                 AddTransactionViewModel(
                     repository = RepositoryProvider.provideTransactionRepository(context),
-                    recurringRepository = RepositoryProvider.provideRecurringTransactionRepository(context)
+                    recurringRepository = RepositoryProvider.provideRecurringTransactionRepository(context),
+                    ocrScanner = ReceiptOcrScanner(context.applicationContext)
                 )
             }
         }

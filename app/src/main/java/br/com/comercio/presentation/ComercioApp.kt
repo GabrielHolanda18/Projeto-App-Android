@@ -29,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,18 +71,60 @@ import br.com.comercio.presentation.ui.features.history.HistoryRoute
 import br.com.comercio.presentation.ui.features.metrics.MetricsRoute
 import br.com.comercio.presentation.ui.features.recurring.RecurringFormRoute
 import br.com.comercio.presentation.ui.features.recurring.RecurringRoute
+import br.com.comercio.presentation.widget.WidgetSummaryStore
+import br.com.comercio.presentation.widget.WidgetUpdater
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
 
 @Composable
 fun ComercioApp(
     isDarkTheme: Boolean = true,
-    onDarkThemeChanged: (Boolean) -> Unit = {}
+    onDarkThemeChanged: (Boolean) -> Unit = {},
+    openAddOnStart: Boolean = false,
+    onOpenAddConsumed: () -> Unit = {}
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
-    var privacyMode by rememberSaveable { mutableStateOf(false) }
+    var privacyMode by rememberSaveable {
+        mutableStateOf(WidgetSummaryStore.isPrivacyEnabled(context))
+    }
+
+    LaunchedEffect(openAddOnStart) {
+        if (openAddOnStart) {
+            navController.navigate(Destination.ADD.route) {
+                launchSingleTop = true
+            }
+            onOpenAddConsumed()
+        }
+    }
+
+    LaunchedEffect(context) {
+        try {
+            val (monthStart, monthEnd) = WidgetUpdater.currentMonthBounds()
+            RepositoryProvider.provideTransactionRepository(context)
+                .observeTotals(monthStart, monthEnd)
+                .flowOn(Dispatchers.IO)
+                .collect { totals ->
+                    withContext(Dispatchers.IO) {
+                        WidgetUpdater.updateSummary(
+                            context = context,
+                            balance = totals.net,
+                            income = totals.totalIncome,
+                            expense = totals.totalExpense
+                        )
+                    }
+                }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            // Keep UI unaffected if widget snapshot sync fails
+        }
+    }
     val establishmentName = remember(currentDestination?.route) {
         mutableStateOf(RepositoryProvider.provideEstablishmentRepository(context).read())
     }
@@ -129,7 +172,11 @@ fun ComercioApp(
                             isNewRecurring = isNewRecurring,
                             establishmentName = establishmentName.value,
                             privacyMode = privacyMode,
-                            onTogglePrivacy = { privacyMode = !privacyMode },
+                            onTogglePrivacy = {
+                                val nextPrivacy = !privacyMode
+                                privacyMode = nextPrivacy
+                                WidgetUpdater.updatePrivacy(context, nextPrivacy)
+                            },
                             onNavigateBack = { navController.popBackStack() },
                             onOpenSettings = { navController.navigate(ESTABLISHMENT_ROUTE) }
                         )

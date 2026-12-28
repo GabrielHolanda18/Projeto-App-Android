@@ -1,5 +1,9 @@
 package br.com.comercio.presentation.ui.features.add
 
+import android.content.ActivityNotFoundException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,9 +24,34 @@ fun AddTransactionRoute(
 ) {
     val formState by viewModel.formState.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val ocrState by viewModel.ocrState.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val editing = !editId.isNullOrBlank()
     val scope = rememberCoroutineScope()
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicturePreview()
+    ) { bitmap ->
+        if (bitmap != null) {
+            viewModel.scanReceipt(bitmap)
+        }
+    }
+
+    val getContentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.scanReceipt(uri)
+        }
+    }
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.scanReceipt(uri)
+        }
+    }
 
     LaunchedEffect(editId, initialType) {
         if (editId != null) {
@@ -36,7 +65,10 @@ fun AddTransactionRoute(
 
     LaunchedEffect(uiState) {
         when (val state = uiState) {
-            is AddTransactionUiState.SaveError -> snackbarHostState.showSnackbar(state.message)
+            is AddTransactionUiState.SaveError -> {
+                snackbarHostState.showSnackbar(state.message)
+                viewModel.clearSaveError()
+            }
             AddTransactionUiState.Saved -> {
                 if (editing) onNavigateBack() else viewModel.reset()
                 scope.launch { snackbarHostState.showSnackbar(if (editing) "Transação atualizada" else "Transação salva") }
@@ -48,6 +80,7 @@ fun AddTransactionRoute(
     AddTransactionScreen(
         formState = formState,
         uiState = uiState,
+        ocrState = ocrState,
         categories = categories,
         onAddCategory = viewModel::addCategory,
         onTypeSelected = viewModel::onTypeSelected,
@@ -60,6 +93,28 @@ fun AddTransactionRoute(
         onDueMonthChanged = viewModel::onDueMonthChanged,
         onPresetSelected = viewModel::onPresetSelected,
         onCustomPresetSelected = viewModel::onCustomPresetSelected,
+        onScanFromCamera = {
+            try {
+                cameraLauncher.launch(null)
+            } catch (_: ActivityNotFoundException) {
+                viewModel.onOcrLaunchError("Nenhum aplicativo de câmera disponível neste dispositivo.")
+            }
+        },
+        onScanFromGallery = {
+            try {
+                galleryLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            } catch (_: ActivityNotFoundException) {
+                try {
+                    getContentLauncher.launch("image/*")
+                } catch (_: ActivityNotFoundException) {
+                    viewModel.onOcrLaunchError("Nenhum seletor de imagens disponível neste dispositivo.")
+                }
+            }
+        },
+        onDismissOcrStatus = viewModel::clearOcrState,
+        onClearReceiptDate = viewModel::clearReceiptDate,
         onSubmit = viewModel::submit,
         onRecurringEditScopeSelected = viewModel::chooseRecurringEditScope,
         onRecurringEditStartSelected = viewModel::chooseRecurringEditStart,

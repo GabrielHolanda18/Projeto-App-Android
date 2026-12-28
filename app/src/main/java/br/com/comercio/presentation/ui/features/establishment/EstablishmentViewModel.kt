@@ -87,6 +87,16 @@ class EstablishmentViewModel(
         _uiState.update { it.copy(saved = false) }
     }
 
+    fun onPdfExportStarted() {
+        _uiState.update { it.copy(isExportingPdf = true) }
+    }
+
+    fun onPdfExportFinished() {
+        _uiState.update { it.copy(isExportingPdf = false) }
+    }
+
+    fun savedEstablishmentName(): String? = repository.read()
+
     companion object {
         private const val MAX_LENGTH = 40
 

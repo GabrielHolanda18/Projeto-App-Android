@@ -110,6 +110,7 @@ dependencies {
 
     implementation(platform(libs.kotlinx.serialization.bom))
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.google.mlkit.text.recognition)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

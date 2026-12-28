@@ -1,5 +1,6 @@
 package br.com.comercio
 
+import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
@@ -50,6 +51,7 @@ import br.com.comercio.presentation.theme.ComercioTheme
 import br.com.comercio.presentation.theme.comercioColors
 import br.com.comercio.presentation.ui.common.UserErrorMessage
 import br.com.comercio.presentation.ui.setup.InitialSetupScreen
+import br.com.comercio.presentation.widget.WidgetUpdater
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -70,11 +72,14 @@ class MainActivity : FragmentActivity() {
     private var databaseInitializationInProgress by mutableStateOf(false)
     private var isDatabaseReady by mutableStateOf(false)
     private var databaseErrorMessage by mutableStateOf<String?>(null)
+    private var pendingOpenAdd by mutableStateOf(false)
     private var lastAuthenticatedAt = 0L
     private lateinit var establishmentRepository: EstablishmentRepository
     private lateinit var securityRepository: AppSecurityRepository
 
     companion object {
+        const val EXTRA_OPEN_ADD = "br.com.comercio.extra.OPEN_ADD"
+        private const val STATE_PENDING_OPEN_ADD = "state_pending_open_add"
         private const val AUTHENTICATION_TIMEOUT_MILLIS = 5 * 60 * 1000L
     }
 
@@ -84,6 +89,8 @@ class MainActivity : FragmentActivity() {
             WindowManager.LayoutParams.FLAG_SECURE,
             WindowManager.LayoutParams.FLAG_SECURE
         )
+        pendingOpenAdd = savedInstanceState?.getBoolean(STATE_PENDING_OPEN_ADD, false) ?: false
+        handleIncomingIntent(intent)
         initializeAppState()
         applySystemBarStyle()
         setContent {
@@ -98,7 +105,9 @@ class MainActivity : FragmentActivity() {
                 } else if (isAuthenticated && isDatabaseReady) {
                     ComercioApp(
                         isDarkTheme = isDarkTheme,
-                        onDarkThemeChanged = ::updateDarkTheme
+                        onDarkThemeChanged = ::updateDarkTheme,
+                        openAddOnStart = pendingOpenAdd,
+                        onOpenAddConsumed = { pendingOpenAdd = false }
                     )
                 } else if (isAuthenticated) {
                     DatabasePreparationScreen(
@@ -119,10 +128,29 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_PENDING_OPEN_ADD, pendingOpenAdd)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_ADD, false) == true) {
+            pendingOpenAdd = true
+            intent.removeExtra(EXTRA_OPEN_ADD)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         if (stateInitialized && !needsInitialSetup) {
             protectionEnabled = securityRepository.isProtectionEnabled()
+            WidgetUpdater.requestUpdate(this)
         }
         if (stateInitialized && !needsInitialSetup && protectionEnabled &&
             SystemClock.elapsedRealtime() - lastAuthenticatedAt >= AUTHENTICATION_TIMEOUT_MILLIS
@@ -248,6 +276,7 @@ class MainActivity : FragmentActivity() {
         setupErrorMessage = null
         needsInitialSetup = false
         isAuthenticated = !protection
+        WidgetUpdater.requestUpdate(this)
         if (protection) {
             window.decorView.post { authenticate() }
         } else {

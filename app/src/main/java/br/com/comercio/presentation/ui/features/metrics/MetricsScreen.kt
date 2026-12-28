@@ -59,7 +59,9 @@ import kotlin.random.Random
 fun MetricsScreen(
     uiState: UiState<MetricsData>,
     onPeriodSelected: (MetricsPeriod) -> Unit,
-    onTabSelected: (MetricsTab) -> Unit = {}
+    onTabSelected: (MetricsTab) -> Unit = {},
+    onSaveBudget: (category: String, monthlyLimitCents: Long) -> Unit = { _, _ -> },
+    onDeleteBudget: (category: String) -> Unit = {}
 ) {
     when (uiState) {
         UiState.Loading -> LoadingView()
@@ -67,7 +69,9 @@ fun MetricsScreen(
         is UiState.Success -> MetricsContent(
             data = uiState.data,
             onPeriodSelected = onPeriodSelected,
-            onTabSelected = onTabSelected
+            onTabSelected = onTabSelected,
+            onSaveBudget = onSaveBudget,
+            onDeleteBudget = onDeleteBudget
         )
     }
 }
@@ -76,7 +80,9 @@ fun MetricsScreen(
 private fun MetricsContent(
     data: MetricsData,
     onPeriodSelected: (MetricsPeriod) -> Unit,
-    onTabSelected: (MetricsTab) -> Unit
+    onTabSelected: (MetricsTab) -> Unit,
+    onSaveBudget: (category: String, monthlyLimitCents: Long) -> Unit,
+    onDeleteBudget: (category: String) -> Unit
 ) {
     val context = LocalContext.current
     val isDebugBuild = remember(context) {
@@ -84,6 +90,8 @@ private fun MetricsContent(
     }
     var showSampleData by rememberSaveable { mutableStateOf(false) }
     var sampleSeed by rememberSaveable { mutableIntStateOf(1) }
+    var isBudgetDialogOpen by remember { mutableStateOf(false) }
+    var editingBudget by remember { mutableStateOf<CategoryBudgetProgress?>(null) }
     val isShowingSampleData = isDebugBuild && showSampleData
 
     val sampleExpenseBars = remember(data.months, sampleSeed) {
@@ -142,15 +150,43 @@ private fun MetricsContent(
             }
         }
 
+        val openAddBudget: () -> Unit = {
+            editingBudget = null
+            isBudgetDialogOpen = true
+        }
+        val openEditBudget: (CategoryBudgetProgress) -> Unit = { budget ->
+            editingBudget = budget
+            isBudgetDialogOpen = true
+        }
+
         when (effectiveData.selectedTab) {
-            MetricsTab.FLOW -> CashFlowTabContent(data = effectiveData)
+            MetricsTab.FLOW -> CashFlowTabContent(
+                data = effectiveData,
+                onAddBudgetClick = openAddBudget,
+                onEditBudgetClick = openEditBudget
+            )
             MetricsTab.EXPENSES -> ExpensesTabContent(
                 data = effectiveData,
                 isShowingSampleData = isShowingSampleData,
-                sampleBars = sampleExpenseBars
+                sampleBars = sampleExpenseBars,
+                onAddBudgetClick = openAddBudget,
+                onEditBudgetClick = openEditBudget
             )
             MetricsTab.INCOME -> IncomeTabContent(data = effectiveData)
         }
+    }
+
+    if (isBudgetDialogOpen) {
+        BudgetEditDialog(
+            editingBudget = editingBudget,
+            availableCategories = data.availableBudgetCategories,
+            onDismiss = {
+                isBudgetDialogOpen = false
+                editingBudget = null
+            },
+            onSave = onSaveBudget,
+            onDelete = onDeleteBudget
+        )
     }
 }
 
@@ -260,7 +296,11 @@ private fun MetricsPeriodSelector(
 }
 
 @Composable
-private fun CashFlowTabContent(data: MetricsData) {
+private fun CashFlowTabContent(
+    data: MetricsData,
+    onAddBudgetClick: () -> Unit,
+    onEditBudgetClick: (CategoryBudgetProgress) -> Unit
+) {
     val semanticColors = MaterialTheme.comercioColors
     val privacyMode = LocalPrivacyMode.current
 
@@ -420,13 +460,22 @@ private fun CashFlowTabContent(data: MetricsData) {
             )
         }
     }
+
+    BudgetSection(
+        budgets = data.categoryBudgets,
+        currentMonthLabel = data.currentMonthLabel,
+        onAddClick = onAddBudgetClick,
+        onEditClick = onEditBudgetClick
+    )
 }
 
 @Composable
 private fun ExpensesTabContent(
     data: MetricsData,
     isShowingSampleData: Boolean,
-    sampleBars: List<MonthlyBarData>
+    sampleBars: List<MonthlyBarData>,
+    onAddBudgetClick: () -> Unit,
+    onEditBudgetClick: (CategoryBudgetProgress) -> Unit
 ) {
     val semanticColors = MaterialTheme.comercioColors
     val realBars = remember(data.months) {
@@ -476,6 +525,13 @@ private fun ExpensesTabContent(
             )
         }
     }
+
+    BudgetSection(
+        budgets = data.categoryBudgets,
+        currentMonthLabel = data.currentMonthLabel,
+        onAddClick = onAddBudgetClick,
+        onEditClick = onEditBudgetClick
+    )
 
     CategoryRankingCard(
         title = "Ranking de categorias",

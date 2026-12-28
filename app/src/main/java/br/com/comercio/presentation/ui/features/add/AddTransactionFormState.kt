@@ -13,5 +13,6 @@ data class AddTransactionFormState(
     val frequency: RecurringFrequency = RecurringFrequency.MONTHLY,
     val dueDay: Int = 1,
     val dueMonth: Int? = null,
-    val linkedRecurringId: String? = null
+    val linkedRecurringId: String? = null,
+    val receiptDateMillis: Long? = null
 )

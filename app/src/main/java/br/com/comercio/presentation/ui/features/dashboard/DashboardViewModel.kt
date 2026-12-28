@@ -44,12 +44,7 @@ class DashboardViewModel(
     val selectedPeriod: StateFlow<MonthPeriod> = _selectedPeriod.asStateFlow()
 
     private val recentTransactionsFlow: Flow<List<TransactionEntity>> =
-        repository.observeAll()
-            .map { transactions ->
-                transactions
-                    .sortedByDescending { it.timestamp }
-                    .take(RECENT_TRANSACTIONS_LIMIT)
-            }
+        repository.observeRecent(RECENT_TRANSACTIONS_LIMIT)
             .distinctUntilChanged()
 
     val uiState: StateFlow<UiState<DashboardData>> =

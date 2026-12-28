@@ -13,6 +13,8 @@ fun MetricsRoute(
     MetricsScreen(
         uiState = uiState,
         onPeriodSelected = viewModel::selectPeriod,
-        onTabSelected = viewModel::selectTab
+        onTabSelected = viewModel::selectTab,
+        onSaveBudget = viewModel::saveBudget,
+        onDeleteBudget = viewModel::deleteBudget
     )
 }

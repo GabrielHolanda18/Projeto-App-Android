@@ -20,6 +20,8 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import br.com.comercio.data.export.CsvFormatter
+import br.com.comercio.data.export.PdfReportFormatter
+import br.com.comercio.data.export.PdfReportService
 import br.com.comercio.data.model.TransactionEntity
 import br.com.comercio.data.repository.RepositoryProvider
 import br.com.comercio.domain.repository.TransactionRepository
@@ -35,8 +37,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val CSV_MIME_TYPE = "text/csv"
+private const val PDF_MIME_TYPE = "application/pdf"
+private const val PDF_FILE_NAME = "relatorio-mensal-comercio.pdf"
 private const val EMPTY_EXPORT_MESSAGE = "Nenhum lançamento para exportar."
 private const val EXPORT_FAILURE_MESSAGE = "Não foi possível exportar os lançamentos."
+private const val PDF_EXPORT_FAILURE_MESSAGE = "Não foi possível exportar o relatório mensal em PDF."
 
 @Composable
 fun EstablishmentRoute(
@@ -53,6 +58,7 @@ fun EstablishmentRoute(
     val transactionRepository = remember(appContext) {
         RepositoryProvider.provideTransactionRepository(appContext)
     }
+    val pdfReportService = remember { PdfReportService() }
     var isExportingCsv by remember { mutableStateOf(false) }
     val csvLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(CSV_MIME_TYPE)
@@ -63,6 +69,32 @@ fun EstablishmentRoute(
             scope.launch {
                 val message = exportTransactionsCsv(appContext.contentResolver, uri, transactionRepository)
                 isExportingCsv = false
+                snackbarHostState.showSnackbar(message)
+            }
+        }
+    }
+    val pdfLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(PDF_MIME_TYPE)
+    ) { uri ->
+        if (uri == null) {
+            viewModel.onPdfExportFinished()
+        } else {
+            scope.launch {
+                val message = try {
+                    exportMonthlyPdf(
+                        contentResolver = appContext.contentResolver,
+                        uri = uri,
+                        transactionRepository = transactionRepository,
+                        establishmentNameProvider = viewModel::savedEstablishmentName,
+                        pdfReportService = pdfReportService
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    UserErrorMessage.from(e, PDF_EXPORT_FAILURE_MESSAGE)
+                } finally {
+                    viewModel.onPdfExportFinished()
+                }
                 snackbarHostState.showSnackbar(message)
             }
         }
@@ -106,7 +138,7 @@ fun EstablishmentRoute(
         },
         isExportingCsv = isExportingCsv,
         onExportCsv = {
-            if (!isExportingCsv) {
+            if (!isExportingCsv && !uiState.isExportingPdf) {
                 val startExport: () -> Unit = {
                     isExportingCsv = true
                     scope.launch {
@@ -155,6 +187,57 @@ fun EstablishmentRoute(
                     }
                 }
             }
+        },
+        onExportPdf = {
+            if (!uiState.isExportingPdf && !isExportingCsv) {
+                val startPdfExport: () -> Unit = {
+                    viewModel.onPdfExportStarted()
+                    try {
+                        pdfLauncher.launch(PDF_FILE_NAME)
+                    } catch (e: CancellationException) {
+                        viewModel.onPdfExportFinished()
+                        throw e
+                    } catch (e: ActivityNotFoundException) {
+                        viewModel.onPdfExportFinished()
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                "Nenhum aplicativo disponível para salvar o arquivo."
+                            )
+                        }
+                    } catch (e: Exception) {
+                        viewModel.onPdfExportFinished()
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                UserErrorMessage.from(e, PDF_EXPORT_FAILURE_MESSAGE)
+                            )
+                        }
+                    }
+                }
+                if (!uiState.protectionEnabled) {
+                    startPdfExport()
+                } else {
+                    val activity = context as? FragmentActivity
+                    if (activity == null) {
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                "Não foi possível confirmar sua identidade para exportar o relatório."
+                            )
+                        }
+                    } else {
+                        authenticateWithDevicePrompt(
+                            activity = activity,
+                            title = "Exportar relatório mensal",
+                            subtitle = "Confirme sua identidade para exportar o relatório mensal em PDF",
+                            unavailableMessage = "Configure ou confirme uma biometria/bloqueio de tela para exportar o relatório.",
+                            failureMessage = "Confirmação necessária para exportar o relatório.",
+                            onAuthenticated = startPdfExport,
+                            onFailure = { message ->
+                                scope.launch { snackbarHostState.showSnackbar(message) }
+                            }
+                        )
+                    }
+                }
+            }
         }
     )
 }
@@ -191,6 +274,38 @@ private suspend fun exportTransactionsCsv(
 
 private fun csvFileName(): String =
     "lancamentos_${SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.US).format(Date())}.csv"
+
+private suspend fun exportMonthlyPdf(
+    contentResolver: ContentResolver,
+    uri: Uri,
+    transactionRepository: TransactionRepository,
+    establishmentNameProvider: () -> String?,
+    pdfReportService: PdfReportService
+): String {
+    val report = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val (monthStart, monthEnd) = PdfReportFormatter.currentMonthBounds(now)
+        val transactions = transactionRepository.observeBetween(monthStart, monthEnd).first()
+        val establishmentName = establishmentNameProvider()
+        val data = PdfReportFormatter.buildMonthlyReport(
+            establishmentName = establishmentName,
+            transactions = transactions,
+            referenceMillis = now
+        )
+        val stream = contentResolver.openOutputStream(uri, "wt")
+            ?: throw IOException("Arquivo de destino indisponível.")
+        stream.use { output ->
+            pdfReportService.writeReport(data, output)
+            output.flush()
+        }
+        data
+    }
+    return when (report.transactions.size) {
+        0 -> "Relatório mensal (${report.periodLabel}) exportado em PDF."
+        1 -> "Relatório mensal (${report.periodLabel}) exportado com 1 lançamento."
+        else -> "Relatório mensal (${report.periodLabel}) exportado com ${report.transactions.size} lançamentos."
+    }
+}
 
 private fun authenticateWithDevicePrompt(
     activity: FragmentActivity,

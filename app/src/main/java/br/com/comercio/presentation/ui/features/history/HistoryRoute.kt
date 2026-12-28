@@ -23,6 +23,9 @@ fun HistoryRoute(
     val selectedPeriod by viewModel.selectedPeriod.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val selectedFilter by viewModel.selectedFilter.collectAsStateWithLifecycle()
+    val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
+    val availableCategories by viewModel.availableCategories.collectAsStateWithLifecycle()
+    val selectedDateRange by viewModel.selectedDateRange.collectAsStateWithLifecycle()
     val canLoadMore by viewModel.canLoadMore.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
@@ -78,6 +81,11 @@ fun HistoryRoute(
                     )
                 }
             }
-        }
+        },
+        selectedCategory = selectedCategory,
+        availableCategories = availableCategories,
+        selectedDateRange = selectedDateRange,
+        onCategorySelected = viewModel::selectCategory,
+        onDateRangeSelected = viewModel::selectDateRange
     )
 }

@@ -42,6 +42,11 @@ class TransactionRepositoryImpl(
         return transactionDao.observeLatest(limit).distinctUntilChanged()
     }
 
+    override fun observeRecent(limit: Int): Flow<List<TransactionEntity>> {
+        require(limit > 0) { "limit deve ser positivo" }
+        return transactionDao.observeRecent(limit).distinctUntilChanged()
+    }
+
     override fun observeByType(type: TransactionType): Flow<List<TransactionEntity>> =
         transactionDao.observeByType(type).distinctUntilChanged()
 

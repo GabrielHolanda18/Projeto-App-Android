@@ -2,8 +2,9 @@ package br.com.comercio.data.repository
 
 import android.content.Context
 import br.com.comercio.data.local.database.AppDatabase
-import br.com.comercio.domain.repository.EstablishmentRepository
 import br.com.comercio.domain.repository.AppSecurityRepository
+import br.com.comercio.domain.repository.CategoryBudgetRepository
+import br.com.comercio.domain.repository.EstablishmentRepository
 import br.com.comercio.domain.repository.RecurringTransactionRepository
 import br.com.comercio.domain.repository.TransactionRepository
 
@@ -20,6 +21,9 @@ object RepositoryProvider {
 
     @Volatile
     private var recurringTransactionRepository: RecurringTransactionRepository? = null
+
+    @Volatile
+    private var categoryBudgetRepository: CategoryBudgetRepository? = null
 
     fun provideAppSecurityRepository(context: Context): AppSecurityRepository =
         appSecurityRepository ?: synchronized(this) {
@@ -58,5 +62,15 @@ object RepositoryProvider {
                         database = database
                     )
                 }.also { recurringTransactionRepository = it }
+        }
+
+    fun provideCategoryBudgetRepository(context: Context): CategoryBudgetRepository =
+        categoryBudgetRepository ?: synchronized(this) {
+            categoryBudgetRepository ?:
+                AppDatabase.getInstance(context.applicationContext).let { database ->
+                    CategoryBudgetRepositoryImpl(
+                        dao = database.categoryBudgetDao()
+                    )
+                }.also { categoryBudgetRepository = it }
         }
 }
