@@ -57,8 +57,11 @@ class RecurringFormViewModelTest {
         viewModel.chooseInitialOccurrence(false)
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { repository.insert(any()) }
+        val template = slot<RecurringTransactionEntity>()
+        coVerify(exactly = 1) { repository.insert(capture(template)) }
         coVerify(exactly = 0) { repository.insertTransactionAndTemplate(any(), any()) }
+        val expectedNextMonth = RecurringEffectivePeriod.monthStart(System.currentTimeMillis(), 1)
+        assertEquals(expectedNextMonth, template.captured.createdAt)
         assertTrue(viewModel.uiState.value is RecurringUiState.Saved)
     }
 

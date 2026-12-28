@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
+import java.util.Calendar
 import kotlinx.coroutines.withContext
 
 class RecurringTransactionRepositoryImpl(
@@ -27,19 +28,15 @@ class RecurringTransactionRepositoryImpl(
     private val database: AppDatabase
 ) : RecurringTransactionRepository {
 
-    override fun observeAll(): Flow<List<RecurringTransactionEntity>> {
-        val now = System.currentTimeMillis()
-        return recurringDao.observeAll().combine(versionDao.observeCurrent(now)) { templates, versions ->
-            mergeCurrentVersions(templates, versions)
+    override fun observeAll(): Flow<List<RecurringTransactionEntity>> =
+        recurringDao.observeAll().combine(versionDao.observeAll()) { templates, versions ->
+            mergeCurrentVersions(templates, versions, System.currentTimeMillis())
         }
-    }
 
-    override fun observeActive(): Flow<List<RecurringTransactionEntity>> {
-        val now = System.currentTimeMillis()
-        return recurringDao.observeActive().combine(versionDao.observeCurrent(now)) { templates, versions ->
-            mergeCurrentVersions(templates, versions)
+    override fun observeActive(): Flow<List<RecurringTransactionEntity>> =
+        recurringDao.observeActive().combine(versionDao.observeAll()) { templates, versions ->
+            mergeCurrentVersions(templates, versions, System.currentTimeMillis())
         }
-    }
 
     override suspend fun getById(id: String): RecurringTransactionEntity? =
         withContext(Dispatchers.IO) { recurringDao.getById(id) }
@@ -51,7 +48,16 @@ class RecurringTransactionRepositoryImpl(
         withContext(Dispatchers.IO) { recurringDao.getActive() }
 
     override suspend fun getActiveDue(dayOfMonth: Int, dayOfWeek: Int): List<RecurringTransactionEntity> =
-        withContext(Dispatchers.IO) { recurringDao.getActiveDue(dayOfMonth, dayOfWeek) }
+        withContext(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            val lastDayOfMonth = Calendar.getInstance()
+                .apply { timeInMillis = now }
+                .getActualMaximum(Calendar.DAY_OF_MONTH)
+            recurringDao.getActiveDue(dayOfMonth, dayOfWeek, lastDayOfMonth, now)
+                .map { template ->
+                    versionDao.getAt(template.id, now)?.asRecurring(template) ?: template
+                }
+        }
 
     override suspend fun insert(entity: RecurringTransactionEntity): Long =
         withContext(Dispatchers.IO) {
@@ -155,7 +161,9 @@ class RecurringTransactionRepositoryImpl(
         val calendar = java.util.Calendar.getInstance().apply { timeInMillis = timestamp }
         val processed = database.withTransaction {
             val entity = recurringDao.getById(recurringId) ?: return@withTransaction false
-            val periodKey = RecurringPeriodKey.forTimestamp(entity.frequency, calendar)
+            val effective = versionDao.getAt(entity.id, timestamp)
+                ?.asRecurring(entity) ?: entity
+            val periodKey = RecurringPeriodKey.forTimestamp(effective.frequency, calendar)
             if (!entity.active || entity.lastProcessedPeriodKey == periodKey) {
                 false
             } else if (exclusionDao.exists(entity.id, periodKey) > 0 ||
@@ -163,8 +171,6 @@ class RecurringTransactionRepositoryImpl(
             ) {
                 false
             } else {
-                val effective = versionDao.getAt(entity.id, timestamp)
-                    ?.asRecurring(entity) ?: entity
                 val inserted = transactionDao.insertIfAbsent(
                     TransactionEntity.create(
                         type = effective.type,
@@ -258,9 +264,14 @@ class RecurringTransactionRepositoryImpl(
 
     private fun mergeCurrentVersions(
         templates: List<RecurringTransactionEntity>,
-        versions: List<RecurringTransactionVersionEntity>
+        versions: List<RecurringTransactionVersionEntity>,
+        now: Long
     ): List<RecurringTransactionEntity> {
-        val currentVersions = versions.associateBy { it.recurringId }
+        val currentVersions = versions
+            .asSequence()
+            .filter { it.effectiveAt <= now }
+            .groupBy { it.recurringId }
+            .mapValues { (_, list) -> list.maxByOrNull { it.effectiveAt } }
         return templates.map { template ->
             currentVersions[template.id]
                 ?.asRecurring(template)

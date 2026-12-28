@@ -161,7 +161,11 @@ class RecurringFormViewModel(
                     )
                     repository.insertTransactionAndTemplate(linkedTransaction, linkedTemplate)
                 } else {
-                    repository.insert(template)
+                    val nextMonthStart = RecurringEffectivePeriod.monthStart(
+                        System.currentTimeMillis(),
+                        monthOffset = 1
+                    )
+                    repository.insert(template.copy(createdAt = nextMonthStart))
                 }
                 _uiState.value = RecurringUiState.Saved
             } catch (e: CancellationException) {

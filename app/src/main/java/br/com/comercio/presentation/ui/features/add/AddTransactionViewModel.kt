@@ -239,7 +239,7 @@ class AddTransactionViewModel(
                                         dueMonth = form.dueMonth
                                         ),
                                         effectiveAt = RecurringEffectivePeriod.monthStart(
-                                            existing.timestamp,
+                                            System.currentTimeMillis(),
                                             if (editStart == RecurringEditStart.NEXT_MONTH) 1 else 0
                                         )
                                     )

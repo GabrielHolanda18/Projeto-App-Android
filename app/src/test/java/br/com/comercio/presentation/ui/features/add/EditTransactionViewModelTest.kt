@@ -224,7 +224,7 @@ class EditTransactionViewModelTest {
         assertEquals("Conta", updatedTransaction.captured.description)
         assertEquals("Conta", updatedVersion.captured.name)
         assertEquals(
-            RecurringEffectivePeriod.monthStart(existing.timestamp),
+            RecurringEffectivePeriod.monthStart(System.currentTimeMillis()),
             updatedVersion.captured.effectiveAt
         )
         assertTrue(viewModel.uiState.value is AddTransactionUiState.Saved)

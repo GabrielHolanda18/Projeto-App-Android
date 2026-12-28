@@ -39,11 +39,33 @@ abstract class RecurringTransactionDao {
     abstract suspend fun setActive(id: String, active: Boolean)
 
     @Query(
-        "SELECT * FROM recurring_transactions WHERE active = 1 AND (" +
-        "(frequency != 'WEEKLY' AND dueDay = :dayOfMonth) OR " +
-        "(frequency = 'WEEKLY' AND dueDay = :dayOfWeek))"
+        """
+        SELECT rt.* FROM recurring_transactions AS rt
+        LEFT JOIN recurring_transaction_versions AS v
+          ON v.recurringId = rt.id
+         AND v.effectiveAt = (
+             SELECT MAX(c.effectiveAt)
+             FROM recurring_transaction_versions AS c
+             WHERE c.recurringId = rt.id
+               AND c.effectiveAt <= :now
+         )
+        WHERE rt.active = 1
+          AND rt.createdAt <= :now
+          AND (
+              (COALESCE(v.frequency, rt.frequency) != 'WEEKLY' AND (
+                  COALESCE(v.dueDay, rt.dueDay) = :dayOfMonth
+                  OR (:dayOfMonth = :lastDayOfMonth AND COALESCE(v.dueDay, rt.dueDay) > :lastDayOfMonth)
+              ))
+              OR (COALESCE(v.frequency, rt.frequency) = 'WEEKLY' AND COALESCE(v.dueDay, rt.dueDay) = :dayOfWeek)
+          )
+        """
     )
-    abstract suspend fun getActiveDue(dayOfMonth: Int, dayOfWeek: Int): List<RecurringTransactionEntity>
+    abstract suspend fun getActiveDue(
+        dayOfMonth: Int,
+        dayOfWeek: Int,
+        lastDayOfMonth: Int = dayOfMonth,
+        now: Long = System.currentTimeMillis()
+    ): List<RecurringTransactionEntity>
 
     @Query("SELECT * FROM recurring_transactions WHERE active = 1")
     abstract fun observeActive(): Flow<List<RecurringTransactionEntity>>
