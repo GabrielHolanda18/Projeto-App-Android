@@ -12,8 +12,17 @@ App Android **100% offline** de controle financeiro pessoal e para pequenos com�
 
 ---
 
+## Telas do app
+
+| Início (Painel) | Extrato limpo | Orçamentos mensais | Recorrências |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/home.png" alt="Tela Início" width="200" /> | <img src="docs/screenshots/extrato.png" alt="Tela Extrato" width="200" /> | <img src="docs/screenshots/analises_orcamentos.png" alt="Orçamentos Mensais" width="200" /> | <img src="docs/screenshots/recorrencias.png" alt="Recorrências" width="200" /> |
+
+---
+
 ## Sumário
 
+- [Telas do app](#telas-do-app)
 - [Sobre o projeto](#sobre-o-projeto)
 - [Funcionalidades](#funcionalidades)
 - [Arquitetura e Tecnologias](#arquitetura-e-tecnologias)
@@ -30,7 +39,7 @@ App Android **100% offline** de controle financeiro pessoal e para pequenos com�
 
 O **Finanças (Comercio)** resolve o controle de caixa do dia a dia sem depender de nuvem, login ou assinatura: todo o histórico fica localmente cifrado no dispositivo com **SQLCipher + Android Keystore**, protegido por biometria opcional, modo privacidade (`R$ ••••`) e `FLAG_SECURE`.
 
-O projeto foi estruturado com foco em **qualidade de produção**: arquitetura em camadas (`data` / `domain` / `presentation`), migrações explícitas e versionadas do Room (v1 → v7), suíte automatizada de **127 testes unitários** + testes instrumentados, e pipeline de **CI no GitHub Actions**.
+O projeto foi estruturado com foco em **qualidade de produção**: arquitetura em camadas (`data` / `domain` / `presentation`), migrações explícitas e versionadas do Room (v1 → v7), suíte automatizada de **131 testes unitários** + testes instrumentados, e pipeline de **CI no GitHub Actions**.
 
 ## Funcionalidades
 
@@ -42,7 +51,7 @@ O projeto foi estruturado com foco em **qualidade de produção**: arquitetura e
 ### Controle Financeiro e Inteligência Offline
 - **Início / Painel (`dashboard`):** arco segmentado colorido por categoria com saldo no centro, cards de Entrada/Saída com projeções, ações rápidas e feed **Hoje / Recentes** otimizado com consulta `LIMIT 5`.
 - **Lançamento rápido (`+`) + OCR offline de comprovantes:** teclado numérico próprio estilo fintech (`AmountKeypad`), sugestões de categorias e **leitura offline de cupons/recibos pela câmera ou galeria (ML Kit)** preenchendo automaticamente valor, descrição e categoria sugerida.
-- **Extrato inteligente (`history`):** busca em pílula, filtros rápidos (`Tudo`, `Entradas`, `Saídas`, `Previstos`), **chips dinâmicos por categoria**, filtro de janela temporal (`Todos`, `7 dias`, `30 dias`, `Este mês`), gestos de *swipe* e toque direto para editar.
+- **Extrato inteligente (`history`):** busca em pílula com botão dedicado de **Filtros** (badge numérico + `ModalBottomSheet` agrupando Tipo, Período rápido e Categoria), fileira única de meses, chips removíveis de resumo sob demanda, gestos de *swipe* e toque direto para editar.
 - **Análises estilo Monarch (`metrics`) + Orçamentos por categoria:** sub-abas `Fluxo | Gastos | Entradas`, visualização de fluxo proporcional, gráfico de evolução de saldo, barras mensais e **Orçamentos Mensais por Categoria** (Room v7) com barra de progresso verde/amarela/vermelha e alertas visuais ao atingir 80% ou 100% do limite.
 - **Recorrências (`recurring`):** gestão de despesas/receitas fixas (mensais, semanais ou anuais), card de total fixo mensal, versionamento por vigência e materialização automática em segundo plano via `WorkManager`.
 - **Exportação segura em CSV e Relatório Mensal em PDF (`establishment`):** exportação de lançamentos em **CSV** (com sanitização anti-injeção de fórmulas CWE-1236) e geração de **Relatório Mensal em PDF** A4 100% nativo (`PdfDocument`), ambos via Storage Access Framework (`CreateDocument`), abertura em modo `"wt"` e reautenticação biométrica obrigatória quando a proteção está ativa.
@@ -130,7 +139,7 @@ app/src/main/java/br/com/comercio/
     ├── widget/                     # ComercioWidgetProvider, WidgetSummaryStore e WidgetUpdater
     └── ui/features/                # add, dashboard, establishment, history, metrics, recurring
 
-app/src/test/                       # 28 suítes (127 testes unitários)
+app/src/test/                       # 28 suítes (131 testes unitários)
 app/src/androidTest/                # Testes instrumentados (migrações Room e concorrência)
 app/schemas/                        # Esquemas exportados do Room (v1 a v7)
 ```
